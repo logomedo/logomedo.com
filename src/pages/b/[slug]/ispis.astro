@@ -9,7 +9,7 @@ import { izmjenaCss, VRSTE, zadanaUputa, BOJE_DULJINE, type Razvrstavanje, type 
 import { GRANCICA } from "../../../lib/ukrasi";
 import { mapaRijeci } from "../../../lib/zadaci/napisano";
 import "@fontsource/andika/700.css";
-import { dokumentBiljeznice, rasporedKojegSlova, rasporedPozicije, tijelaZadatka, type TijeloPdf } from "../../../lib/pdf/model";
+import { dokumentBiljeznice, modPozicije, rasporedKojegSlova, rasporedPozicije, tijelaZadatka, type TijeloPdf } from "../../../lib/pdf/model";
 import { razbacanaSlova } from "../../../lib/zadaci/slusanje";
 import { spremnikSvg } from "../../../lib/spremnici";
 
@@ -160,9 +160,12 @@ const grancica = tema.kutovi ? GRANCICA : "";
           );
         })()}
         {s.vrsta === "pozicija_glasa" && s.t.vrsta === "pozicija_glasa" && (
-          <div class="pozicija" style={`--stupaca:${s.t.stupaca};--s:${rasporedPozicije(s.t.slike.length, s.t.stupaca, 170, 230).s}mm`}>
-            {s.t.slike.map((sl) => (
+          <>
+          {s.t.slovo && !s.t.slova?.length && <div class="pozicija-glas">{s.t.slovo}</div>}
+          <div class="pozicija" style={`--stupaca:${s.t.stupaca};--s:${rasporedPozicije(s.t.slike.length, s.t.stupaca, 170, 230, modPozicije(s.t)).s}mm`}>
+            {s.t.slike.map((sl, i) => (
               <div>
+                {(s.t as { slova?: string[] }).slova?.[i] && <div class="pozicija-slovo">{(s.t as { slova?: string[] }).slova![i]}</div>}
                 <figure class="slika">
                   {sl.url ? <img src={sl.url} alt="" /> : <span class={sl.napisano ? "bez napisano" : "bez"}>{sl.rijec}</span>}
                 </figure>
@@ -170,6 +173,7 @@ const grancica = tema.kutovi ? GRANCICA : "";
               </div>
             ))}
           </div>
+          </>
         )}
         {s.vrsta === "razvrstavanje" && (
           <div class="razvrstaj" style={`--stupaca:${s.slike.length <= 4 ? s.slike.length : s.slike.length <= 6 ? 3 : 4};--S:${Math.min(50, (170 - (s.s.kategorije.length - 1) * 14) / s.s.kategorije.length)}mm`}>
@@ -346,6 +350,8 @@ const grancica = tema.kutovi ? GRANCICA : "";
   .razbacano { position: absolute; transform: translate(-50%, -50%) rotate(var(--kut)); font-family: Andika, "Nunito Variable", sans-serif; font-weight: 700; line-height: 1; color: #000; }
   .za-logopeda { margin: auto 0 0; font-size: 8pt; color: #9a907f; }
   .pozicija { display: grid; grid-template-columns: repeat(var(--stupaca), var(--s)); gap: 9mm 10mm; justify-content: center; align-content: start; }
+  .pozicija-glas { font-family: "Andika", sans-serif; font-size: 22mm; line-height: 1; text-align: center; margin: 0 0 4mm; }
+  .pozicija-slovo { font-family: "Andika", sans-serif; font-size: 8mm; line-height: 1; text-align: center; margin-bottom: 1.5mm; }
   .pozicija-krugovi { display: flex; justify-content: center; gap: calc(3mm - 1.4pt); margin-top: calc(3mm - .7pt); }
   .pozicija-krugovi i { width: calc(9mm + 1.4pt); aspect-ratio: 1; border: 1.4pt solid #000; border-radius: 50%; }
   .povezi { flex: 1; display: flex; justify-content: space-between; padding: 0 8mm; }

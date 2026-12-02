@@ -12,7 +12,7 @@ import { prelomi } from "./sirine.ts";
 import { TEME } from "../teme.ts";
 import { GRANCICA } from "../ukrasi.ts";
 import { podrucje, RUB_KARTICE, slojevi } from "../okviri.ts";
-import { POZICIJA_KRUG, POZICIJA_RAZMAK, rasporedKojegSlova, rasporedPozicije, rasporedRazvrstavanja, type DokumentPdf, type SlikaPdf, type StranicaPdf } from "./model.ts";
+import { POZICIJA_KRUG, POZICIJA_RAZMAK, modPozicije, rasporedKojegSlova, rasporedPozicije, rasporedRazvrstavanja, type DokumentPdf, type SlikaPdf, type StranicaPdf } from "./model.ts";
 import { OZNAKA, SPREMNICI, SPREMNIK_VB, spremnikOblik, velicinaOznake } from "../spremnici.ts";
 import { nacrtajSvg, omjer } from "./svg.ts";
 import { razbacanaSlova } from "../zadaci/slusanje.ts";
@@ -389,10 +389,13 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
 
     if (t.vrsta === "pozicija_glasa") {
       // Mreža slika (bez natpisa), ispod svake tri prazna kruga: početak, sredina, kraj riječi.
-      const r = rasporedPozicije(t.slike.length, t.stupaca, W, H);
+      // Jedan glas: slovo veliko prije slika; više glasova: slovo iznad svake slike (Andika, kao znakovi).
+      const r = rasporedPozicije(t.slike.length, t.stupaca, W, H, modPozicije(t));
       const x0 = L + (W - (t.stupaca * r.s + (t.stupaca - 1) * r.gx)) / 2, rk = POZICIJA_KRUG / 2;
+      if (t.slovo && !t.slova?.length) p.znak(t.slovo, L + W / 2, vrh + r.gore / 2 - 2, 62);
       for (const [i, sl] of t.slike.entries()) {
-        const x = x0 + (i % t.stupaca) * (r.s + r.gx), y = vrh + Math.floor(i / t.stupaca) * (r.s + r.kr + r.g);
+        const x = x0 + (i % t.stupaca) * (r.s + r.gx), y = vrh + r.gore + r.iznad + Math.floor(i / t.stupaca) * (r.s + r.kr + r.g + r.iznad);
+        if (t.slova?.[i]) p.znak(t.slova[i], x + r.s / 2, y - r.iznad / 2 - 0.5, 24);
         await slikaUOkviru(p, sl, x, y, r.s);
         for (let k = -1; k <= 1; k++)
           p.page.drawCircle({ x: p.X(x + r.s / 2 + k * (POZICIJA_KRUG + POZICIJA_RAZMAK)), y: p.Y(y + r.s + 3 + rk), size: rk * MM, color: BIJELO, borderColor: CRNO, borderWidth: 1.4 });

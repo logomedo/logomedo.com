@@ -400,7 +400,8 @@ test("razvrstavanje: provjera javlja krivu kategoriju, praznu kategoriju i ponov
   assert.equal(brojUZadatku("razvrstavanje", s), 4);
 });
 
-import { slozKojeSlovo, type KojeSlovo } from "./vrste.ts";
+import { slozKojeSlovo, slozPozicije, uputaPozicije, UPUTE_POZICIJE, type KojeSlovo, type PozicijaGlasa } from "./vrste.ts";
+import { pozicijaGlasa } from "./slusanje.ts";
 test("koje slovo po glasovima: svaki glas jedna stavka, ostali su mu ometači; po_glasovima preživi normalizaciju", () => {
   const k = slozKojeSlovo(4, ["S", "Š", "Z", "Ž"], () => 0.3);
   assert.deepEqual(k.stavke.map((s) => s.glas), ["S", "Š", "Z", "Ž"]);
@@ -457,4 +458,24 @@ test("uparivanje i uljez „Prvi glas i slika”: slovo pa slike, provjera po pr
   // Krivi uljez: provjera javlja.
   const krivo = structuredClone(u); krivo.stavke[0].uljez = krivo.stavke[0].uljez === 1 ? 2 : 1;
   assert.ok(provjeri("uljez", krivo, R).some((v) => v.gdje === "Red 1"));
+});
+
+test("Gdje je glas s više glasova: svaka slika svoj glas, uputa i provjera po glasu slike", () => {
+  const r = (id: number, rijec: string): RijecZadatka => ({ id, rijec, rima: null, slogova: 2, slika: `${id}.png` });
+  const rijeci = [r(1, "Kuća"), r(2, "Ruka"), r(3, "Mak"), r(4, "Bor"), r(5, "Sova"), r(6, "Lopta"), r(7, "Sol"), r(8, "Pile")];
+  const s = slozPozicije(["K", "O", "L"], rijeci, 6, () => 0.3);
+  assert.equal(s.slike.length >= 3, true);
+  for (const x of s.slike) {
+    assert.ok(x.glas && ["K", "O", "L"].includes(x.glas));
+    assert.equal(pozicijaGlasa(x.glas!, rijeci.find((y) => y.id === x.rijec_id)!.rijec), x.pozicija);
+  }
+  assert.equal(new Set(s.slike.map((x) => x.rijec_id)).size, s.slike.length);
+  assert.equal(zadanaUputa("pozicija_glasa", s), UPUTE_POZICIJE.vise);
+  const R = new Map(rijeci.map((x) => [x.id, x]));
+  assert.deepEqual(provjeri("pozicija_glasa", s, R).filter((u) => u.gdje === "slike" && !u.poruka.includes("prazn")), []);
+  // Normalizacija čuva glas slike; jedan glas ostaje bez glasa po slici i stara uputa.
+  assert.deepEqual((normaliziraj("pozicija_glasa", s) as PozicijaGlasa).slike.map((x) => x.glas), s.slike.map((x) => x.glas));
+  const j = slozPozicije("K", rijeci, 3, () => 0.3);
+  assert.ok(j.slike.every((x) => !x.glas));
+  assert.equal(zadanaUputa("pozicija_glasa", j), uputaPozicije("K"));
 });

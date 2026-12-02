@@ -38,7 +38,7 @@ const poRedu = [...listovi.flatMap((l) => vrste.filter(([kod]) => podrucjeVrste(
 const naslovDijaloga: Record<string, string> = {
   listic: "Radni listić po glasovima", slogovi: "Prebrajanje po glasovima", odabir: "Uparivanje po glasovima",
   povezivanje: "Povezivanje po glasovima", uljez: "Izbaci uljeza po glasovima", prvi_glas: "Prvi glas: kolo staje na odabranim glasovima",
-  koje_slovo: "Koji glas čuješ: glasovi koje dijete razlikuje", pozicija_glasa: "Gdje je glas: odabrani glas",
+  koje_slovo: "Koji glas čuješ: glasovi koje dijete razlikuje", pozicija_glasa: "Gdje je glas: odabrani glasovi",
 };
 
 // Mala shema rasporeda svake vrste (kvadratići = slike).
@@ -103,13 +103,13 @@ const shema: Record<Vrsta, string> = {
       <p class="objasnjenje" data-za="odabir povezivanje uljez">Za svaki odabrani glas jedan red (par): zadana (lijeva) slika ima taj glas, ostale su bilo koje u tom odnosu. Bez odabira glasa: odabrani broj nasumičnih iz cijelog kataloga.</p>
       <p class="objasnjenje" data-za="prvi_glas">Svaki odabrani glas je jedan krug (najviše 6): kolo stane na njemu, a dijete traži slike koje počinju tim glasom.</p>
       <p class="objasnjenje" data-za="koje_slovo">Svaki odabrani glas je jedan zadatak (najviše 12). Ostali odabrani glasovi su uvijek među slovima, da dijete razlikuje baš njih (npr. S, Š, Z, Ž); ostala slova su slična i nasumična.</p>
-      <p class="objasnjenje" data-za="pozicija_glasa">Jedan glas: slike su podjednako s glasom na početku, u sredini i na kraju riječi.</p>
+      <p class="objasnjenje" data-za="pozicija_glasa">Jedan glas: napisan je veliko prije slika, a slike su podjednako s glasom na početku, u sredini i na kraju riječi. Više glasova: svaka slika ima svoj glas napisan iznad nje.</p>
       <div class="glas">
         <label class="pozicija" data-za="odabir povezivanje uljez">Odnos
           <select name="nacin" data-odnos>{ODNOSI_POPIS.map((o) => <option value={o} data-podrucje={idPodrucjaOdnosa(o)} data-bez-uljeza={o === "ista_rijec" ? "" : undefined}>{ODNOSI[o].naziv}</option>)}</select>
         </label>
         <fieldset>
-          <legend><span data-za="listic slogovi odabir povezivanje uljez">Riječ ima glas <span class="blijedo">(jedan ili više; bez odabira iz cijelog kataloga)</span></span><span data-za="prvi_glas">Glasovi na kolu</span><span data-za="koje_slovo">Glasovi koje dijete razlikuje</span><span data-za="pozicija_glasa">Glas <span class="blijedo">(jedan)</span></span></legend>
+          <legend><span data-za="listic slogovi odabir povezivanje uljez">Riječ ima glas <span class="blijedo">(jedan ili više; bez odabira iz cijelog kataloga)</span></span><span data-za="prvi_glas">Glasovi na kolu</span><span data-za="koje_slovo">Glasovi koje dijete razlikuje</span><span data-za="pozicija_glasa">Glas <span class="blijedo">(jedan ili više)</span></span></legend>
           {/* Glasovi po podjeli (zadano mjesto tvorbe, kao katalog); naziv skupine odabere ili odznači cijelu skupinu. */}
           <label class="podjela">Složi po
             <select data-podjela>{(Object.keys(PODJELE) as Podjela[]).map((p) => <option value={p}>{PODJELE[p].naziv}</option>)}</select>
@@ -212,12 +212,19 @@ const shema: Record<Vrsta, string> = {
           : `${mnozina(Math.min(slova.length, KOJE_SLOVO_MAX), "zadatak", "zadatka", "zadataka")}: ${slova.slice(0, KOJE_SLOVO_MAX).join(", ")}`
             + (slova.length > 1 ? ", svaki među ostalima." : ".") + (slova.length > KOJE_SLOVO_MAX ? ` Uzima se prvih ${KOJE_SLOVO_MAX}.` : "");
       } else if (vrsta === "pozicija_glasa") {
-        const glas = oznake.find((o) => ABECEDA.includes(o));
+        const glasovi = oznake.filter((o) => ABECEDA.includes(o)), glas = glasovi[0];
         const [p, s, k] = glas ? poPozicijama(rijeci, glas) : [0, 0, 0];
+        if (glasovi.length > 1) {
+          const bez = glasovi.filter((x) => poPozicijama(rijeci, x).every((y) => !y));
+          moze = bez.length < glasovi.length;
+          tekst = !moze ? "Nijedna riječ sa slikom nema te glasove točno jednom."
+            : `Glasovi ${glasovi.join(", ")}: svaka slika ima svoj glas iznad sebe, redom po glasovima.` + (bez.length ? ` Za ${bez.join(", ")} nema slika.` : "");
+        } else {
         moze = p + s + k > 0;
         tekst = !glas ? "Odaberi glas." : !moze ? `Nijedna riječ sa slikom nema glas ${glas} točno jednom.`
           : `Glas ${glas}, slike s glasom na početku: ${p}, u sredini: ${s}, na kraju: ${k}.`
             + ([p, s, k].some((x) => !x) ? " Pozicija bez slika se preskače." : "");
+        }
       } else if (vrsta === "listic") {
         const n = moguce("listic", rijeci, f), zeli = brojSlika(polje("broj").value, MAX_KARTICA_LISTICA);
         moze = n > 0;
@@ -264,16 +271,13 @@ const shema: Record<Vrsta, string> = {
         forma.querySelector("[data-broj-naziv]")!.textContent = sKartice.closest("label")!.firstChild!.textContent!.trim();
       }
       if (b.dataset.odnos) { (forma.querySelector("select[data-odnos]") as unknown as HTMLSelectElement).value = b.dataset.odnos; pozicijaOdnosa(); }
-      // Gdje je glas bira jedan glas: naziv skupine tada ne odabire ništa.
-      skupineEl.classList.toggle("jedan", vrsta === "pozicija_glasa");
       forma.querySelectorAll<HTMLElement>("[data-za]").forEach((el) => {
         const vidi = el.dataset.za!.split(" ").includes(vrsta);
         el.hidden = !vidi;
         // Skrivena polja se ne šalju (inače bi npr. „bez” s listića ostao u prvom glasu).
         el.querySelectorAll<HTMLInputElement>("input, select").forEach((x) => { if (x.name !== "pozicija") x.disabled = !vidi; });
       });
-      // Gdje je glas: samo jedan glas.
-      if (vrsta === "pozicija_glasa") odabrani("glas").slice(1).forEach((x) => { x.checked = false; });
+
       osvjezi();
       dijalog.showModal();
     }));
@@ -309,16 +313,11 @@ const shema: Record<Vrsta, string> = {
     izborPodjele.addEventListener("change", () => { sloziCipove(izborPodjele.value as Podjela); try { localStorage.setItem("predlosci-podjela", izborPodjele.value); } catch {} });
     skupineEl.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".naziv-skupine");
-      if (!b || vrsta === "pozicija_glasa") return;
+      if (!b) return;
       const sve = [...b.parentElement!.querySelectorAll<HTMLInputElement>("input[name=glas]")];
       const ukljuci = !sve.every((x) => x.checked);
       sve.forEach((x) => { x.checked = ukljuci; });
       osvjezi();
-    });
-    // Gdje je glas: novi glas zamijeni prethodni (ide prije osvjezi).
-    forma.addEventListener("change", (e) => {
-      const t = e.target as HTMLInputElement;
-      if (vrsta === "pozicija_glasa" && t.name === "glas" && t.checked) odabrani("glas").forEach((x) => { if (x !== t) x.checked = false; });
     });
     forma.addEventListener("change", osvjezi);
     forma.addEventListener("input", (e) => { if ((e.target as HTMLInputElement).name === "stavki") osvjezi(); });

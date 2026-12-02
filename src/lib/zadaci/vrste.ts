@@ -200,12 +200,25 @@ export const UPUTE_KOJEG_SLOVA = {
  * onaj gdje čuje `glas`. `pozicija` slike se računa iz riječi (`pozicijaGlasa`), logoped je može
  * prepisati; riječ s glasom dvaput ili bez njega editor javlja.
  */
-export interface SlikaPozicije { rijec_id: Id; pozicija: Pozicija }
+/**
+ * `glas`: glas te slike kad zadatak ima više glasova (2. 12. 2026., Anita): slovo stoji iznad slike. Bez njega
+ * vrijedi glas zadatka, koji se tada piše jednom, veliko, prije slika.
+ */
+export interface SlikaPozicije { rijec_id: Id; pozicija: Pozicija; glas?: string }
 export interface PozicijaGlasa { glas: string | null; slike: SlikaPozicije[]; po_glasovima?: GlasoviZadatka }
 export const POZICIJA_SLIKA_MAX = 12;
+/** Glas slike: vlastiti ili glas zadatka. */
+export const glasSlike = (pg: Pick<PozicijaGlasa, "glas">, x: SlikaPozicije): string | null => x.glas ?? pg.glas;
+/** Različiti glasovi zadatka redom pojave (prazne slike se ne broje; bez slika glas zadatka). */
+export function glasoviPozicije(pg: Pick<PozicijaGlasa, "glas" | "slike">): string[] {
+  const g = [...new Set(pg.slike.filter((x) => x.rijec_id !== null).map((x) => glasSlike(pg, x)).filter((x): x is string => !!x))];
+  return g.length ? g : pg.glas ? [pg.glas] : [];
+}
 export const UPUTE_POZICIJE = {
   ekran: "Gdje čuješ ovaj glas u riječi?",
   ispis: "Gdje čuješ glas {glas} u riječi? Oboji prvi krug ako je na početku, srednji ako je u sredini, a zadnji ako je na kraju.",
+  /** Više glasova: svaka slika ima svoje slovo iznad sebe. */
+  vise: "Gdje čuješ glas napisan iznad sličice? Oboji prvi krug ako je na početku, srednji ako je u sredini, a zadnji ako je na kraju.",
 };
 export type Sadrzaj = Listic | Odabir | Povezivanje | Uljez | Scena | Percepcija | PrviGlas | Slogovi | Razvrstavanje | KojeSlovo | PozicijaGlasa;
 
@@ -327,7 +340,7 @@ export function zadanaUputa(v: Vrsta, s?: Sadrzaj): string {
   if (v === "percepcija" && s) return UPUTE_PERCEPCIJE[(s as Percepcija).trazi].ispis;
   if (v === "slogovi" && s) return UPUTE_SLOGOVA[(s as Slogovi).nacin].ispis;
   if (v === "razvrstavanje" && s) return uputeRazvrstavanja(s as Razvrstavanje).ispis;
-  if (v === "pozicija_glasa" && s) return uputaPozicije((s as PozicijaGlasa).glas);
+  if (v === "pozicija_glasa" && s) return uputaPozicije(glasoviPozicije(s as PozicijaGlasa));
   if ((v === "odabir" || v === "povezivanje" || v === "uljez") && s) return ODNOSI[odnosOd(s)].uputa[v];
   return VRSTE[v].uputa;
 }
@@ -504,7 +517,10 @@ export function normaliziraj(v: Vrsta, ulaz: unknown): Sadrzaj {
     }
     case "pozicija_glasa": return {
       glas: typeof o.glas === "string" && ABECEDA.includes(o.glas) ? o.glas : null, ...glasoviZadatka(o.po_glasovima),
-      slike: niz(o.slike, POZICIJA_SLIKA_MAX, (x) => ({ rijec_id: id(obj(x).rijec_id), pozicija: jePozicija(obj(x).pozicija) ? obj(x).pozicija as Pozicija : 0 })),
+      slike: niz(o.slike, POZICIJA_SLIKA_MAX, (x) => {
+        const g = obj(x).glas;
+        return { rijec_id: id(obj(x).rijec_id), pozicija: jePozicija(obj(x).pozicija) ? obj(x).pozicija as Pozicija : 0, ...(typeof g === "string" && ABECEDA.includes(g) ? { glas: g } : {}) };
+      }),
     };
   }
 }
@@ -618,21 +634,22 @@ export function provjeri(v: Vrsta, s: Sadrzaj, rijeci: Map<number, RijecZadatka>
   }
   if (v === "pozicija_glasa") {
     const pg = s as PozicijaGlasa;
-    if (!pg.glas) u.push({ gdje: "zadatak", poruka: "Odaberi glas." });
+    if (!pg.glas && !pg.slike.some((x) => x.glas)) u.push({ gdje: "zadatak", poruka: "Odaberi glas." });
     const pune = pg.slike.filter((x) => x.rijec_id !== null);
     if (!pune.length) u.push({ gdje: "zadatak", poruka: "Nema nijedne slike." });
     if (pune.length < pg.slike.length) u.push({ gdje: "slike", poruka: `${pg.slike.length - pune.length} prazn${pg.slike.length - pune.length === 1 ? "a slika" : "ih slika"}: u igri i na papiru se ne prikazuju.` });
     const vidjeno = new Set<number>();
     for (const x of pune) { if (vidjeno.has(x.rijec_id!)) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} je dvaput.` }); vidjeno.add(x.rijec_id!); }
-    if (pg.glas) for (const x of pune) {
-      const r = R(x.rijec_id);
+    for (const x of pune) {
+      const r = R(x.rijec_id), glas = glasSlike(pg, x);
       if (!r) continue;
-      const f = fonemi(r.rijec).filter((y) => y === pg.glas).length;
-      const p = pozicijaGlasa(pg.glas, r.rijec);
+      if (!glas) { u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} nema odabran glas.` }); continue; }
+      const f = fonemi(r.rijec).filter((y) => y === glas).length;
+      const p = pozicijaGlasa(glas, r.rijec);
       if (!jednaRijec(r.rijec)) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} nije jedna riječ.` });
-      else if (f === 0) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} nema glas ${pg.glas}.` });
-      else if (f > 1) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} ima glas ${pg.glas} ${f} puta: odgovor nije jednoznačan.` });
-      else if (p !== null && p !== x.pozicija) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)}: označeno „${POZICIJE[x.pozicija].naziv}”, a glas ${pg.glas} je ${POZICIJE[p].gdje} (ako je ispravak namjeran, zanemari).` });
+      else if (f === 0) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} nema glas ${glas}.` });
+      else if (f > 1) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)} ima glas ${glas} ${f} puta: odgovor nije jednoznačan.` });
+      else if (p !== null && p !== x.pozicija) u.push({ gdje: "slike", poruka: `${ime(x.rijec_id)}: označeno „${POZICIJE[x.pozicija].naziv}”, a glas ${glas} je ${POZICIJE[p].gdje} (ako je ispravak namjeran, zanemari).` });
     }
     return u;
   }
@@ -875,7 +892,7 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
   if (v === "scena") return prazno("scena");   // scenu slaže logoped: slike ovise o pozadini
   if (v === "slogovi") return slozSlogove(NACINI_SLOGOVA.includes(p.nacin as NacinSlogova) ? (p.nacin as NacinSlogova) : "duljina", cilj ? rijeci.filter(cilj) : rijeci, p.stavki, 4, rnd);
   if (v === "koje_slovo") return slozKojeSlovo(n, p.slova, rnd);
-  if (v === "pozicija_glasa") return slozPozicije(p.slova?.[0] ?? null, rijeci, n, rnd);
+  if (v === "pozicija_glasa") return slozPozicije(p.slova?.length ? p.slova : null, rijeci, n, rnd);
   if (v === "razvrstavanje") return slozRazvrstavanje(jePraviloRazvrstavanja(p.nacin) ? p.nacin : "prvi_glas", rijeci, n, { slova: p.slova, cilj }, rnd);
   if (v === "prvi_glas") {
     // Slova za koja katalog ima dovoljno slika, svako jednom; krugova koliko traži `stavki` (do 6).
@@ -1079,7 +1096,13 @@ export function slozRazvrstavanje(pravilo: PraviloRazvrstavanja, rijeci: RijecZa
 }
 
 /** Uputa pozicije za papir s glasom („Gdje čuješ glas S u riječi? …”); bez glasa općenita. */
-export const uputaPozicije = (glas: string | null) => UPUTE_POZICIJE.ispis.replace("glas {glas}", glas ? `glas ${glas}` : "glas");
+/** Uputa za papir: jedan glas („glas K”), bez glasa („glas”) ili više glasova (slovo iznad sličice). */
+export const uputaPozicije = (glas: string | null | string[]) => {
+  const g = Array.isArray(glas) ? glas : glas ? [glas] : [];
+  return g.length > 1 ? UPUTE_POZICIJE.vise : UPUTE_POZICIJE.ispis.replace("glas {glas}", g.length ? `glas ${g[0]}` : "glas");
+};
+/** Sve zadane upute Gdje je glas (da promjena glasa smije zamijeniti zadanu, a ne vlastitu). */
+export const jeUputaPozicije = (t: string) => !t.trim() || t === UPUTE_POZICIJE.vise || t === uputaPozicije(null) || ABECEDA.some((g) => t === uputaPozicije(g));
 
 /**
  * Koji glas čuješ iz abecede: n različitih glasova (po glasovima: odabrana slova redom, pa ponavljanje
@@ -1099,7 +1122,7 @@ export function slozKojeSlovo(n: number, slova: string[] | undefined, rnd: () =>
  * (kružno, pozicija bez riječi se preskače), slika ako ih ima dovoljno, redoslijed nasumičan.
  * Bez zadanog glasa: nasumičan glas koji ima riječi na sve tri pozicije (ili najviše riječi).
  */
-export function slozPozicije(glas: string | null, rijeci: RijecZadatka[], n: number, rnd: () => number = Math.random): PozicijaGlasa {
+export function slozPozicije(glas: string | null | string[], rijeci: RijecZadatka[], n: number, rnd: () => number = Math.random): PozicijaGlasa {
   n = Math.max(BROJ_STAVKI.pozicija_glasa!.min, Math.min(POZICIJA_SLIKA_MAX, n));
   const jedne = rijeci.filter((r) => !r.znak && jednaRijec(r.rijec));
   const po = (g: string) => {
@@ -1110,14 +1133,37 @@ export function slozPozicije(glas: string | null, rijeci: RijecZadatka[], n: num
     for (const r of promijesaj(izvor, rnd)) g3[pozicijaGlasa(g, r.rijec)!].push(r);
     return g3;
   };
-  if (!glas || !ABECEDA.includes(glas)) {
+  // Više glasova (2. 12. 2026.): slike redom po glasovima (K, O, L, K, O, L…), svaki glas kroz početak, sredinu
+  // i kraj; svaka slika nosi svoj glas. Riječ se ne ponavlja.
+  const vise = Array.isArray(glas) ? [...new Set(glas.filter((g) => ABECEDA.includes(g)))] : [];
+  if (vise.length > 1) {
+    const izvori = vise.map(po), koraci = vise.map((_, i) => i % 3), uzete = new Set<number>();
+    const slike: SlikaPozicije[] = [];
+    let pokusaja = 0;
+    while (slike.length < n && pokusaja < n * vise.length * 3) {
+      const i = pokusaja % vise.length;
+      pokusaja++;
+      for (let t = 0; t < 3; t++) {
+        const p = ((koraci[i] + t) % 3) as Pozicija, g3 = izvori[i][p];
+        while (g3.length && uzete.has(g3[0].id)) g3.shift();
+        const r = g3.shift();
+        if (!r) continue;
+        uzete.add(r.id); koraci[i] = (p + 1) % 3;
+        slike.push({ rijec_id: r.id, pozicija: p, glas: vise[i] });
+        break;
+      }
+    }
+    return { glas: vise[0], slike };
+  }
+  let g1 = Array.isArray(glas) ? glas[0] ?? null : glas;
+  if (!g1 || !ABECEDA.includes(g1)) {
     const ocjena = (g: string) => { const g3 = po(g); return g3.filter((x) => x.length >= Math.ceil(n / 3)).length * 1000 + g3.reduce((a, x) => a + x.length, 0); };
     const kandidati = promijesaj(ABECEDA, rnd).map((g) => ({ g, o: ocjena(g) }));
     const naj = Math.max(...kandidati.map((k) => Math.floor(k.o / 1000)));
-    glas = kandidati.find((k) => Math.floor(k.o / 1000) === naj)?.g ?? "S";
+    g1 = kandidati.find((k) => Math.floor(k.o / 1000) === naj)?.g ?? "S";
   }
-  const g3 = po(glas);
+  const g3 = po(g1);
   const slike: SlikaPozicije[] = [];
   while (slike.length < n && g3.some((x) => x.length)) for (const p of [0, 1, 2] as Pozicija[]) { const r = g3[p].shift(); if (r && slike.length < n) slike.push({ rijec_id: r.id, pozicija: p }); }
-  return { glas, slike: promijesaj(slike, rnd) };
+  return { glas: g1, slike: promijesaj(slike, rnd) };
 }

@@ -15,7 +15,7 @@ import {
   ABECEDA, BOJE_KOLA, jednaRijec, SLIKA_MIN, SLIKA_MAX, prviGlas, slozKrug, tocneSlike, type Krug, type PrviGlas,
   KATEGORIJA_MIN, KATEGORIJA_MAX, PRAVILA_RAZVRSTAVANJA, RAZVRSTAVANJE_BROJ_MAX, RAZVRSTAVANJE_SLIKA_MAX, TEME_RAZVRSTAVANJA, kategorijaRijeci, slozRazvrstavanje, uputeRazvrstavanja,
   type PraviloRazvrstavanja, type Razvrstavanje, type TemaRazvrstavanja,
-  KOJE_SLOVO_MAX, POZICIJA_SLIKA_MAX, slozKojeSlovo, slozPozicije, uputaPozicije, type KojeSlovo, type PozicijaGlasa,
+  KOJE_SLOVO_MAX, POZICIJA_SLIKA_MAX, slozKojeSlovo, slozPozicije, uputaPozicije, glasSlike, glasoviPozicije, jeUputaPozicije, type KojeSlovo, type PozicijaGlasa,
   type GlasoviZadatka, type Izmjena, type Listic, type Odabir, type Percepcija, type Polje, type Povezivanje, type RijecZadatka, type Sadrzaj, type Scena, type Trazi, type Uljez, type Vrsta, zaGenerator,
 } from "./vrste.ts";
 import { usporediZnakove } from "../znakovi.ts";
@@ -642,30 +642,46 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
 
   function urediPoziciju(): HTMLElement {
     const s = sadrzaj as PozicijaGlasa;
-    const poRijeci = (id: number | null) => { const r = R(id); return r && s.glas ? pozicijaGlasa(s.glas, r.rijec) : null; };
-    const rasporedi = () => { for (const x of s.slike) { const q = poRijeci(x.rijec_id); if (q !== null) x.pozicija = q; } };
+    // Više glasova (2. 12. 2026.): svaka slika ima svoj glas (slovo iznad slike); inače jedan glas za sve.
+    const vise = s.slike.some((x) => x.glas);
+    const poRijeci = (x: { glas?: string }, id: number | null) => { const r = R(id), g = glasSlike(s, x as PozicijaGlasa["slike"][0]); return r && g ? pozicijaGlasa(g, r.rijec) : null; };
+    const rasporedi = () => { for (const x of s.slike) { const q = poRijeci(x, x.rijec_id); if (q !== null) x.pozicija = q; } };
     const brojRijeci = (g: string) => zaGenerator(p.rijeci).filter((r) => r.slika && pozicijaGlasa(g, r.rijec) !== null).length;
+    const novaUputa = () => { if (jeUputaPozicije(uputa)) uputa = uputaPozicije(glasoviPozicije(s)); };
     const promijeniGlas = (g: string | null) => {
       if (g === s.glas) return;
-      const prije = uputaPozicije(s.glas);
       if (g && rijeciU(vrsta, s).length && confirm(`Složiti nove slike s glasom ${g}? Sadašnje slike se zamjenjuju.`)) {
         const novo = slozPozicije(g, zaGenerator(p.rijeci), Math.max(BROJ_STAVKI.pozicija_glasa!.min, s.slike.length));
         s.slike = novo.slike;
       }
       s.glas = g;
-      if (uputa === prije || !uputa.trim()) uputa = uputaPozicije(g);
-      rasporedi(); oznaci(); osvjezi();
+      novaUputa(); rasporedi(); oznaci(); osvjezi();
     };
+    const prebaciVise = () => {
+      if (vise) { for (const x of s.slike) delete x.glas; }
+      else for (const x of s.slike) x.glas = s.glas ?? undefined;
+      if (!vise) for (const x of s.slike) if (!x.glas) delete x.glas;
+      novaUputa(); oznaci(); osvjezi();
+    };
+    const izbornikGlasa = (trenutni: string | null, na: (g: string | null) => void, brojevi = true) =>
+      h("select", { class: trenutni ? "" : "neispravno", onchange: (e: Event) => na((e.target as HTMLSelectElement).value || null) },
+        h("option", { value: "" }, "—"), ...ABECEDA.map((sl) => h("option", { value: sl, selected: sl === trenutni }, brojevi ? `${sl} (${brojRijeci(sl)})` : sl)));
     return h("div", { class: "z-uredi" },
       h("div", { class: "ploha z-scena-dio" },
         h("div", { class: "z-dio-glava" }, h("b", {}, "Glas")),
-        h("label", { class: "z-krug-slovo" }, "Gdje je glas ",
-          h("select", { class: s.glas ? "" : "neispravno", onchange: (e: Event) => promijeniGlas((e.target as HTMLSelectElement).value || null) },
-            h("option", { value: "" }, "—"), ...ABECEDA.map((sl) => h("option", { value: sl, selected: sl === s.glas }, `${sl} (${brojRijeci(sl)})`))),
-          " ", cujGlas(s.glas)),
-        h("p", { class: "sitno blijedo" }, "U zagradi je broj riječi sa slikom koje imaju glas točno jednom. Riječ s glasom dvaput (LULA za L) nije jednoznačna. Igra pusti uputu, snimku glasa i riječ.")),
+        vise ? null : h("label", { class: "z-krug-slovo" }, "Gdje je glas ", izbornikGlasa(s.glas, promijeniGlas), " ", cujGlas(s.glas)),
+        h("label", { class: "z-kvacica" }, h("input", { type: "checkbox", checked: vise, onchange: prebaciVise }),
+          " Različiti glasovi: svaka slika ima svoj glas (slovo iznad slike)"),
+        h("p", { class: "sitno blijedo" }, vise
+          ? "Glas biraš ispod svake slike. „Složi automatski” slaže nove slike s istim glasovima."
+          : "Glas je napisan jednom, veliko, prije slika. U zagradi je broj riječi sa slikom koje imaju glas točno jednom. Riječ s glasom dvaput (LULA za L) nije jednoznačna. Igra pusti uputu, snimku glasa i riječ.")),
       h("div", { class: "ploha z-slogovi-slike" }, ...s.slike.map((x, i) => h("div", { class: "z-slog-slot" },
-        slot(x.rijec_id, (n) => { x.rijec_id = n; const q = poRijeci(n); if (q !== null) x.pozicija = q; }),
+        vise ? h("label", { class: "z-krug-slovo" }, "Glas ", izbornikGlasa(x.glas ?? null, (g) => {
+          if (g) x.glas = g; else delete x.glas;
+          const q = poRijeci(x, x.rijec_id); if (q !== null) x.pozicija = q;
+          novaUputa(); oznaci(); osvjezi();
+        }, false), " ", cujGlas(x.glas ?? null)) : null,
+        slot(x.rijec_id, (n) => { x.rijec_id = n; const q = poRijeci(x, n); if (q !== null) x.pozicija = q; }),
         // Pozicija: sama iz riječi, ručno se može prepisati.
         h("div", { class: "z-pozicija-krugovi" }, ...([0, 1, 2] as Pozicija[]).map((q) =>
           h("button", { type: "button", class: x.pozicija === q ? "on" : "", title: POZICIJE[q].naziv, "aria-label": POZICIJE[q].naziv, onclick: () => { x.pozicija = q; oznaci(); osvjezi(); } }))),
@@ -675,7 +691,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
           h("button", { type: "button", class: "gumb mali tihi", title: "Kasnije", disabled: i === s.slike.length - 1, onclick: () => { [s.slike[i + 1], s.slike[i]] = [s.slike[i], s.slike[i + 1]]; oznaci(); osvjezi(); } }, "→"),
           h("button", { type: "button", class: "gumb mali tihi opasno", title: "Makni", onclick: () => { s.slike.splice(i, 1); oznaci(); osvjezi(); } }, "×"))))),
       h("div", { class: "z-gumbi" },
-        h("button", { type: "button", class: "gumb", disabled: s.slike.length >= POZICIJA_SLIKA_MAX, onclick: () => { s.slike.push({ rijec_id: null, pozicija: 0 }); oznaci(); osvjezi(); } }, "+ Dodaj sliku"),
+        h("button", { type: "button", class: "gumb", disabled: s.slike.length >= POZICIJA_SLIKA_MAX, onclick: () => { s.slike.push({ rijec_id: null, pozicija: 0, ...(vise ? { glas: s.slike.at(-1)?.glas ?? s.glas ?? undefined } : {}) }); oznaci(); osvjezi(); } }, "+ Dodaj sliku"),
         h("button", { type: "button", class: "gumb mali tihi", title: "Svakoj slici postavi krug po riječi", onclick: () => { rasporedi(); oznaci(); osvjezi(); } }, "Krugovi po riječima"),
         h("button", { type: "button", class: "gumb mali tihi", onclick: () => { s.slike = promijesaj(s.slike); oznaci(); osvjezi(); } }, "Promiješaj redoslijed")));
   }
@@ -695,8 +711,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     } else if (vrsta === "pozicija_glasa") {
       // Isti glas (bez glasa: generator ga bira), nove slike.
       const q = prije as PozicijaGlasa;
-      sadrzaj = { ...slozPozicije(q.glas, zaGenerator(p.rijeci), stavki), ...(q.po_glasovima ? { po_glasovima: q.po_glasovima } : {}) };
-      if (uputa === uputaPozicije(q.glas) || !uputa.trim()) uputa = uputaPozicije((sadrzaj as PozicijaGlasa).glas);
+      // Više glasova: isti glasovi, nove slike.
+      sadrzaj = { ...slozPozicije(glasoviPozicije(q).length > 1 ? glasoviPozicije(q) : q.glas, zaGenerator(p.rijeci), stavki), ...(q.po_glasovima ? { po_glasovima: q.po_glasovima } : {}) };
+      if (jeUputaPozicije(uputa)) uputa = uputaPozicije(glasoviPozicije(sadrzaj as PozicijaGlasa));
     } else if (vrsta === "razvrstavanje") {
       // Isto pravilo, izgled i broj kategorija; oznake iz kataloga (po glasovima: odabrana slova).
       const r = prije as Razvrstavanje;
@@ -951,11 +968,16 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     }
     if (vrsta === "pozicija_glasa") {
       // Kao PDF (model.ts rasporedPozicije): slike bez natpisa, ispod svake tri prazna kruga.
+      // Jedan glas: slovo veliko prije slika; više glasova: slovo iznad svake slike (2. 12. 2026.).
       const s = sadrzaj as PozicijaGlasa;
       const pune = s.slike.filter((x) => x.rijec_id !== null);
       const slike = ind ? izbor(s.slike, ind) : pune;
-      return h("div", { class: "a4-pozicija", style: `--stupaca:${pune.length <= 4 ? 2 : 3};--s:${mm(velicina) || "46mm"}` },
-        ...slike.map((x) => h("div", { class: "a4-izbor" }, slika(x.rijec_id, "", false), h("div", { class: "a4-pozicija-krugovi" }, h("i", {}), h("i", {}), h("i", {})))));
+      const vise = glasoviPozicije(s).length > 1;
+      return h("div", {},
+        !vise && s.glas ? h("div", { class: "a4-pozicija-glas" }, s.glas) : null,
+        h("div", { class: "a4-pozicija", style: `--stupaca:${pune.length <= 4 ? 2 : 3};--s:${mm(velicina) || "46mm"}` },
+          ...slike.map((x) => h("div", { class: "a4-izbor" }, vise ? h("div", { class: "a4-pozicija-slovo" }, glasSlike(s, x) ?? "") : null,
+            slika(x.rijec_id, "", false), h("div", { class: "a4-pozicija-krugovi" }, h("i", {}), h("i", {}), h("i", {}))))));
     }
     if (vrsta === "povezivanje") {
       // Stranica je zaseban zadatak: desno samo parovi s te stranice, u promiješanom redoslijedu.

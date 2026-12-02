@@ -711,6 +711,12 @@ dodirne ono koje je čulo; krivo se trese i glas se ponovi. Stavka = ekran = okv
 - Ocjena: prvi dodir po stavci (`{stavka, odabrano: indeks slova}`).
 
 **Gdje je glas?** (`pozicija_glasa`): glas po zadatku, ispod svake slike tri kruga (početak, sredina, kraj).
+Od 2. 12. 2026. (Anita, crtež): **jedan glas** je napisan jednom, veliko (Andika), prije slika; **više glasova**:
+svaka slika nosi `glas` (`SlikaPozicije.glas`, `glasSlike`/`glasoviPozicije` u `vrste.ts`) i slovo stoji iznad nje.
+Dijalog „Po glasovima…” prima više glasova (slike redom K, O, L…, svaki glas kroz početak/sredinu/kraj, riječ se
+ne ponavlja); u uredniku kvačica „Različiti glasovi” i izbornik glasa ispod svake slike. Uputa za više glasova:
+`UPUTE_POZICIJE.vise`. PDF: `rasporedPozicije(…, modPozicije(t))` oduzme mjesto za slovo (`POZICIJA_GLAS` 26 mm
+gore ili `POZICIJA_SLOVO` 10 mm po redu).
 - `pozicijaGlasa(glas, rijec)` po fonemima (LJ je jedan glas): riječ bez glasa ili s glasom dvaput (LULA za L) nije
   jednoznačna i editor je javlja; pozicija se računa sama, logoped je može prepisati.
 - Generator (`slozPozicije`) slaže podjednako po pozicijama; bez zadanog glasa bira glas koji katalog ima na sve tri.
@@ -720,11 +726,11 @@ dodirne ono koje je čulo; krivo se trese i glas se ponovi. Stavka = ekran = okv
 
 Papir (PDF, HTML ispis, A4 pregled): `razbacanaSlova` u `slusanje.ts`, `rasporedKojegSlova` i `rasporedPozicije` u `pdf/model.ts`.
 „Po glasovima…” (18. 11. 2026., radi dosljednosti predložaka): Kod `koje_slovo` odabrani glasovi su stavke **i međusobni ometači** (čuje S, među slovima su
-Š, Z, Ž: to razlikovanje je cilj vježbe); kod `pozicija_glasa` dijalog bira jedan glas.
+Š, Z, Ž: to razlikovanje je cilj vježbe); kod `pozicija_glasa` dijalog bira jedan ili više glasova (od 2. 12. 2026.).
 - `koje_slovo`: stavki koliko odabranih glasova (najviše 12). `slozPonudeno(glas, n, rnd, ometaci)` stavi prvo
   ometače, pa do 3 slična, pa nasumična; `slozKojeSlovo` digne `grafema` da svi odabrani stanu (+ 2 druga).
   Sadržaj pamti `po_glasovima`, pa „Nova slova” i „Složi automatski” u editoru zadrže iste ometače.
-- `pozicija_glasa`: odabir u dijalogu je jedan glas (novi zamijeni stari), broj slika s kartice; ispod piše koliko
+- `pozicija_glasa`: odabir u dijalogu je jedan glas ili više njih (do 2. 12. 2026. samo jedan), broj slika s kartice; ispod piše koliko
   riječi sa slikom ima glas na početku, u sredini i na kraju (`poPozicijama`, isto pravilo kao `slozPozicije`).
 
 ## Nacrt: novi zadatak s predloška nije u bazi dok se ne spremi (20. 11. 2026.)

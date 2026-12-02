@@ -54,7 +54,8 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
       naslov = naslovListica(slova, "", []);
     } else if (vrsta === "koje_slovo" || vrsta === "pozicija_glasa") {
       // Koji glas: svaki glas jedna stavka, ostali odabrani su joj ometači. Gdje je glas: jedan glas (prvi odabrani).
-      const slova = oznake.filter((o) => ABECEDA.includes(o)).slice(0, vrsta === "pozicija_glasa" ? 1 : undefined);
+      // Gdje je glas s više glasova: svaka slika svoj glas (slovo iznad slike).
+      const slova = oznake.filter((o) => ABECEDA.includes(o));
       if (!slova.length) return prazno();
       const n = vrsta === "koje_slovo" ? slova.length : zadano.stavki;
       sadrzaj = slozi(vrsta, zaGenerator(await sveRijeci()).filter((r) => r.slika), { ...zadano, stavki: n, slova });

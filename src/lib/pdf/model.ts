@@ -9,7 +9,7 @@ import { imaOkvir, podrucje, slojevi, type Okvir, type Podrucje } from "../okvir
 import { TEME } from "../teme.ts";
 import { SPREMNICI } from "../spremnici.ts";
 import { prikazSlova } from "../zadaci/slusanje.ts";
-import { rasporedListica, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
+import { rasporedListica, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
 
 /** Slika na papiru: URL (ili null, tada se u okviru ispiše riječ) i natpis ispod (ili ""). */
 /** `znak`: slovo ili brojka iz kataloga znakova, crta se kao znak u okviru (s izmjenom), ne kao riječ. */
@@ -35,7 +35,8 @@ export type TijeloPdf =
    */
   | { vrsta: "koje_slovo"; znak: true; okviri: OkvirSlova[] }
   /** Slike bez natpisa (odao bi glas), ispod svake tri prazna kruga: početak, sredina, kraj. */
-  | { vrsta: "pozicija_glasa"; stupaca: number; slike: SlikaPdf[] }
+  /** `slovo`: jedan glas, veliko prije slika; `slova`: više glasova, slovo iznad svake slike (2. 12. 2026.). */
+  | { vrsta: "pozicija_glasa"; stupaca: number; slike: SlikaPdf[]; slovo?: string; slova?: string[] }
   | { vrsta: "listic"; kartice: { slika: SlikaPdf | null; tekst: string }[]; raspored?: RasporedListica }
   | { vrsta: "scena"; pozadina: string | null; gumbi: SlikaPdf[] };
 
@@ -177,8 +178,12 @@ export function straniceZadatka(vrsta: Vrsta, s: Sadrzaj, rijeci: Map<number, Ri
     const pg = s as PozicijaGlasa;
     const pune = pg.slike.map((x, i) => ({ x, i })).filter((y) => y.x.rijec_id !== null);
     const stupaca = pune.length <= 4 ? 2 : 3;
-    const u = (k: { rijec_id: number | null }[]): TijeloPdf => ({ vrsta: "pozicija_glasa", stupaca, slike: k.map((x) => ({ ...sl(x.rijec_id), natpis: "" })) });
-    const puna = (k: { x: { rijec_id: number | null } }[]) => prostor ? najmanjaSlika(u(k.slice(0, stupaca).map((y) => y.x)), prostor.W, 1e4) - 0.05 : 0;
+    const vise = glasoviPozicije(pg).length > 1;
+    const u = (k: SlikaPozicije[]): TijeloPdf => ({
+      vrsta: "pozicija_glasa", stupaca, slike: k.map((x) => ({ ...sl(x.rijec_id), natpis: "" })),
+      ...(vise ? { slova: k.map((x) => glasSlike(pg, x) ?? "") } : pg.glas ? { slovo: pg.glas } : {}),
+    });
+    const puna = (k: { x: SlikaPozicije }[]) => prostor ? najmanjaSlika(u(k.slice(0, stupaca).map((y) => y.x)), prostor.W, 1e4) - 0.05 : 0;
     return lomi(pune, stupaca * 3, (k) => u(k.map((y) => y.x)), stupaca, puna).map((d) => ({ tijelo: d.tijelo, indeksi: d.indeksi.map((j) => pune[j].i) }));
   }
   if (vrsta === "povezivanje") {
@@ -284,7 +289,7 @@ export function najmanjaSlika(t: TijeloPdf, W: number, H: number): number {
   if (t.vrsta === "razvrstavanje") return rasporedRazvrstavanja(t.slike.length, t.kategorije.length, W, H).s;
   // Koji glas: „slika” je visina okvira sa slovima (slova rastu s njom).
   if (t.vrsta === "koje_slovo") return rasporedKojegSlova(t.okviri.length, W, H).h;
-  if (t.vrsta === "pozicija_glasa") return rasporedPozicije(t.slike.length, t.stupaca, W, H).s;
+  if (t.vrsta === "pozicija_glasa") return rasporedPozicije(t.slike.length, t.stupaca, W, H, modPozicije(t)).s;
   if (t.vrsta === "slogovi") {
     const st = t.krugova ? 3 : 4, red = Math.max(1, Math.ceil(t.slike.length / st));
     const redKrugova = t.krugova * 10.5 - 2.5 <= 46 ? 1 : 2, kr = t.krugova ? (redKrugova === 1 ? 12 : 21) : 0, g = t.krugova ? 9 : 6;
@@ -325,10 +330,15 @@ export const POZICIJA_KRUG = 9, POZICIJA_RAZMAK = 3;
  * Gdje je glas na papiru (mm): mreža `stupaca` × `redova` slika `s` (do 46, u 2 stupca do 56), ispod svake
  * tri kruga (pojas `kr` = 3 razmaka + krug), razmak redova `g`, stupaca `gx` (kao analiza slogova).
  */
-export function rasporedPozicije(n: number, stupaca: number, W: number, H: number) {
+/** Jedan glas: veliko slovo prije slika (visina `POZICIJA_GLAS`); više glasova: slovo iznad svake slike (`POZICIJA_SLOVO`). */
+export const POZICIJA_GLAS = 26, POZICIJA_SLOVO = 10;
+export type ModPozicije = "" | "jedan" | "vise";
+export const modPozicije = (t: { slovo?: string; slova?: string[] }): ModPozicije => (t.slova?.length ? "vise" : t.slovo ? "jedan" : "");
+export function rasporedPozicije(n: number, stupaca: number, W: number, H: number, mod: ModPozicije = "") {
   const redova = Math.max(1, Math.ceil(n / stupaca)), g = 9, gx = 10, kr = 3 + POZICIJA_KRUG;
-  const s = Math.max(0, Math.min(stupaca === 2 ? 56 : 46, (W - (stupaca - 1) * gx) / stupaca, (H - (redova - 1) * g) / redova - kr));
-  return { redova, g, gx, kr, s };
+  const gore = mod === "jedan" ? POZICIJA_GLAS : 0, iznad = mod === "vise" ? POZICIJA_SLOVO : 0;
+  const s = Math.max(0, Math.min(stupaca === 2 ? 56 : 46, (W - (stupaca - 1) * gx) / stupaca, (H - gore - (redova - 1) * g) / redova - kr - iznad));
+  return { redova, g, gx, kr, s, gore, iznad };
 }
 
 /**

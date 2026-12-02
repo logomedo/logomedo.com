@@ -2,7 +2,7 @@
 // ekran, listić se u igri preskače. Broj ekrana = broj lampica na boru. Čisti TS: server
 // (broj lampica, ispis), preglednik (igra) i testovi.
 import { kljucGlasa } from "./zadaci/slusanje.ts";
-import { UPUTE_KOJEG_SLOVA, UPUTE_POZICIJE, uputaPozicije, type KojeSlovo, type PozicijaGlasa, type SlikaPozicije, type StavkaSlova, uputeRazvrstavanja, type Razvrstavanje, UPUTE_PERCEPCIJE, UPUTE_PRVOG_GLASA, UPUTE_SLOGOVA, type Slogovi, type SlikaSlogova, krugUIgri, type Krug, type PrviGlas, type Odabir, type Percepcija, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "./zadaci/vrste.ts";
+import { UPUTE_KOJEG_SLOVA, UPUTE_POZICIJE, uputaPozicije, glasSlike, jeUputaPozicije, type KojeSlovo, type PozicijaGlasa, type SlikaPozicije, type StavkaSlova, uputeRazvrstavanja, type Razvrstavanje, UPUTE_PERCEPCIJE, UPUTE_PRVOG_GLASA, UPUTE_SLOGOVA, type Slogovi, type SlikaSlogova, krugUIgri, type Krug, type PrviGlas, type Odabir, type Percepcija, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "./zadaci/vrste.ts";
 
 export interface ZadatakZaIgru { vrsta: Vrsta; uputa: string | null; sadrzaj: Sadrzaj }
 export type Ekran =
@@ -69,8 +69,9 @@ export function ekrani(zadaci: ZadatakZaIgru[]): Ekran[] {
     if (z.vrsta === "pozicija_glasa") {
       // Svaka slika je ekran: slika, tri kruga. Uputa za papir („oboji”) se na ekranu zamijeni.
       const s = z.sadrzaj as PozicijaGlasa;
-      const uputa = !z.uputa?.trim() || z.uputa.trim() === uputaPozicije(s.glas) ? UPUTE_POZICIJE.ekran : z.uputa.trim();
-      if (s.glas) for (const x of s.slike) if (x.rijec_id !== null) out.push({ vrsta: "pozicija_glasa", uputa, glas: s.glas, slika: x });
+      const uputa = !z.uputa?.trim() || jeUputaPozicije(z.uputa.trim()) ? UPUTE_POZICIJE.ekran : z.uputa.trim();
+      // Svaka slika svojim glasom (više glasova) ili glasom zadatka.
+      for (const x of s.slike) { const g = glasSlike(s, x); if (x.rijec_id !== null && g) out.push({ vrsta: "pozicija_glasa", uputa, glas: g, slika: x }); }
       continue;
     }
     const uputa = z.uputa?.trim() || UPUTE[z.vrsta];
