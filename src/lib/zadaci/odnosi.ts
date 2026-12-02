@@ -121,7 +121,7 @@ export const ODNOSI: Record<Odnos, {
     naziv: "Prvi glas i slika", skupina: "slova sa slikom", mnozina: "idu zajedno (slovo i slika koja počinje tim glasom)",
     da: (x, y) => `${x} počinje istim glasom kao ${y}`, ne: (x, y) => `${x} ne počinje istim glasom kao ${y}`,
     daOstale: "počinje istim glasom kao ostale", neSve: "ne počinju sve istim glasom",
-    uputa: { odabir: "Koja slika počinje glasom sa slova? Zaokruži je.", povezivanje: "Poveži slovo sa slikom koja počinje tim glasom.", uljez: "Koja slika ne počinje glasom sa slova? Prekriži je." },
+    uputa: { odabir: "Zaokruži sličicu koja počinje zadanim glasom.", povezivanje: "Poveži slovo sa slikom koja počinje tim glasom.", uljez: "Prekriži sličicu koja ne počinje zadanim glasom." },
     oznakaTocno: "prvi glas", filtarDa: (x) => `Počinje kao ${x}`, filtarNe: (x) => `Ne počinje kao ${x}`,
   },
 };
