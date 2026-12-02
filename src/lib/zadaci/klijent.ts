@@ -65,14 +65,14 @@ const VELIKO = (s: string) => s.toLocaleUpperCase("hr");
 export function pokreni(korijen: HTMLElement, p: Podaci) {
   // ▶ uz glas u slušnim vrstama: pusti istu snimku koju pušta igra (primarnu).
   const svirac = new Audio();
-  const cujGlas = (g: string | null) => {
+  const cujGlas = (g: string | null, kratko = false) => {
     const url = g ? p.snimkeGlasova?.[g] : undefined;
     return h("button", {
       type: "button", class: "gumb mali z-cuj-glas", disabled: !url,
       title: !g ? "Odaberi glas" : url ? `Poslušaj glas ${g}` : `Glas ${g} nije snimljen (Izgovor → Snimke glasova)`,
       "aria-label": g ? `Poslušaj glas ${g}` : "Poslušaj glas",
       onclick: () => { if (url) { svirac.src = url; void svirac.play(); } },
-    }, "▶ Poslušaj");
+    }, kratko ? "▶" : "▶ Poslušaj");
   };
   const z = p.zadatak;
   const vrsta = z.vrsta;
@@ -676,11 +676,12 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
           ? "Glas biraš ispod svake slike. „Složi automatski” slaže nove slike s istim glasovima."
           : "Glas je napisan jednom, veliko, prije slika. U zagradi je broj riječi sa slikom koje imaju glas točno jednom. Riječ s glasom dvaput (LULA za L) nije jednoznačna. Igra pusti uputu, snimku glasa i riječ.")),
       h("div", { class: "ploha z-slogovi-slike" }, ...s.slike.map((x, i) => h("div", { class: "z-slog-slot" },
-        vise ? h("label", { class: "z-krug-slovo" }, "Glas ", izbornikGlasa(x.glas ?? null, (g) => {
+        // Slovo iznad slike kao na papiru: veliko, ▶ uz njega pusti snimku glasa.
+        vise ? h("div", { class: "z-pozicija-glas" }, izbornikGlasa(x.glas ?? null, (g) => {
           if (g) x.glas = g; else delete x.glas;
           const q = poRijeci(x, x.rijec_id); if (q !== null) x.pozicija = q;
           novaUputa(); oznaci(); osvjezi();
-        }, false), " ", cujGlas(x.glas ?? null)) : null,
+        }, false), cujGlas(x.glas ?? null, true)) : null,
         slot(x.rijec_id, (n) => { x.rijec_id = n; const q = poRijeci(x, n); if (q !== null) x.pozicija = q; }),
         // Pozicija: sama iz riječi, ručno se može prepisati.
         h("div", { class: "z-pozicija-krugovi" }, ...([0, 1, 2] as Pozicija[]).map((q) =>

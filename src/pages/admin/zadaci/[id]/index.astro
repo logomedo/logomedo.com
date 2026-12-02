@@ -227,6 +227,10 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   .z-slogovi-slike { display: flex; flex-wrap: wrap; gap: 14px; }
   .z-slog-slot { width: 120px; display: flex; flex-direction: column; align-items: center; gap: 6px; }
   .z-slog-slot .z-slot { width: 100%; }
+  /* Gdje je glas, više glasova: slovo iznad slike kao na papiru, uz njega samo ▶. */
+  .z-pozicija-glas { display: flex; align-items: center; justify-content: center; gap: 6px; width: 100%; }
+  .z-pozicija-glas select { font-family: Andika, "Nunito Variable", sans-serif; font-size: 1.7rem; font-weight: 700; line-height: 1.1; width: 4.2rem; text-align: center; text-align-last: center; padding: 2px 4px; }
+  .z-pozicija-glas .z-cuj-glas { padding: 4px 9px; }
   .z-slog-slot .z-red-gumbi { margin: 0; }
   /* Koji glas čuješ: polje s razbacanim slovima (isti razbaci() kao igra i papir), čipovi slova. */
   .z-koje-slovo { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; }
