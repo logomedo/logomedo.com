@@ -1,6 +1,6 @@
 // Nacrt novog zadatka s predloška (docs/zadaci.md „Nacrt”): složen iz kataloga, ali nespremljen.
 import { logopedskiMod, sveRijeci, zaListic } from "./baza";
-import { brojSlika, ciljeviGlasova, izaberi, jePoGlasovima, moguce, naslovListica, odgovara, POZICIJE_LISTICA, rasporedOdnosa, redovaZaGlasove, RIMA_MAX_SLOGOVA } from "./listic-glas";
+import { brojSlika, ciljeviGlasova, izaberi, jePoGlasovima, moguce, naslovListica, odgovara, opisBrojaGlasova, POZICIJE_LISTICA, uBrojuGlasova, rasporedOdnosa, redovaZaGlasove, RIMA_MAX_SLOGOVA } from "./listic-glas";
 import { jeOdnos } from "./odnosi";
 import { jednaPoGrupi } from "../istoznacnice-cisto";
 import { ABECEDA, brojStavki, jeVrsta, MAX_KARTICA_LISTICA, slozi, zadanaUputa, zaGenerator, type KojeSlovo, type Odabir, type PozicijaGlasa, type Sadrzaj, type Vrsta } from "./vrste";
@@ -26,6 +26,9 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
   const glasovi = f.getAll("glas").map(Number).filter((n) => n > 0);
   const pozicija = String(f.get("pozicija") ?? "");
   const bez = f.getAll("bez").map(String).filter((x) => ABECEDA.includes(x));
+  // Broj glasova u riječi (2, 3, 4, 5, 6+): samo riječi te duljine; prazno = bilo koja.
+  const glasova = [...new Set(f.getAll("glasova").map(Number).filter((n) => n >= 2 && n <= 6))];
+  const duljina = <T extends { rijec: string; znak?: boolean }>(r: T[]) => r.filter((x) => x.znak || uBrojuGlasova(x.rijec, glasova));
   const poGlasovima = f.get("po_glasovima") === "1" && jePoGlasovima(vrsta) && pozicija in POZICIJE_LISTICA && await logopedskiMod(email);
   const nacin = String(f.get("nacin") ?? "");
   // Broj redova (parova, slika, krugova) s kartice predloška ili iz dijaloga; bez njega zadano vrste.
@@ -34,7 +37,7 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
   const zadano = { stavki: brojStavki(vrsta, f.get("stavki")), maxSlogova: RIMA_MAX_SLOGOVA, nacin, znakovi };
   const prazno = () => "prazno" as const;
   if (poGlasovima) {
-    const k = await zaListic();
+    const k0 = await zaListic(), k = { ...k0, rijeci: duljina(k0.rijeci) };
     const oznake = k.glasovi.filter((g) => glasovi.includes(g.id)).map((g) => g.oznaka);
     // „Uz samoglasnike” (listić, slogovi): glas do kojeg su samo samoglasnici (SOK da, STOL ne).
     const uz = f.get("uz_samoglasnike") === "1" && (vrsta === "listic" || vrsta === "slogovi") && glasovi.length > 0 && pozicija !== "skupina";
@@ -50,7 +53,7 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
       // Glasovi su slova krugova; pozicija i „bez” ovdje ne vrijede (traži se početak riječi, ometači su bilo koji).
       const slova = oznake.filter((o) => ABECEDA.includes(o));
       if (!slova.length) return prazno();
-      sadrzaj = slozi(vrsta, zaGenerator(await sveRijeci()).filter((r) => r.slika), { ...zadano, slova });
+      sadrzaj = slozi(vrsta, zaGenerator(duljina(await sveRijeci())).filter((r) => r.slika), { ...zadano, slova });
       naslov = naslovListica(slova, "", []);
     } else if (vrsta === "koje_slovo" || vrsta === "pozicija_glasa") {
       // Koji glas: svaki glas jedna stavka, ostali odabrani su joj ometači. Gdje je glas: jedan glas (prvi odabrani).
@@ -58,14 +61,14 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
       const slova = oznake.filter((o) => ABECEDA.includes(o));
       if (!slova.length) return prazno();
       const n = vrsta === "koje_slovo" ? slova.length : zadano.stavki;
-      sadrzaj = slozi(vrsta, zaGenerator(await sveRijeci()).filter((r) => r.slika), { ...zadano, stavki: n, slova });
+      sadrzaj = slozi(vrsta, zaGenerator(duljina(await sveRijeci())).filter((r) => r.slika), { ...zadano, stavki: n, slova });
       if (vrsta === "pozicija_glasa" && !(sadrzaj as PozicijaGlasa).slike.length) return prazno();
       const odabrani = k.glasovi.filter((g) => slova.includes(g.oznaka));
       (sadrzaj as KojeSlovo | PozicijaGlasa).po_glasovima = { glasovi: odabrani.map((g) => g.id), oznake: odabrani.map((g) => g.oznaka), pozicija: "", bez: [] };
       naslov = naslovListica(slova, "", []);
     } else {
       const saSlikom = new Map(k.rijeci.map((r) => [r.id, r]));
-      const rijeci = zaGenerator(await sveRijeci()).filter((r) => { const g = saSlikom.get(r.id); return g && odgovara(g, { glasovi: [], pozicija: "", bez }); });
+      const rijeci = zaGenerator(duljina(await sveRijeci())).filter((r) => { const g = saSlikom.get(r.id); return g && odgovara(g, { glasovi: [], pozicija: "", bez }); });
       const cilj = glasovi.length ? (r: { id: number }) => odgovara(saSlikom.get(r.id)!, filtar) : undefined;
       if (vrsta === "slogovi") {
         if (!moguce(vrsta, k.rijeci, filtar)) return prazno();
@@ -76,12 +79,13 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
         const ciljevi = ciljeviGlasova(filtar).map((c) => (r: { id: number }) => c(saSlikom.get(r.id)!));
         sadrzaj = slozi(vrsta, rijeci, glasovi.length ? { ...zadano, stavki: redovaZaGlasove(vrsta, glasovi.length, zadano.stavki), ciljevi } : zadano);
         // Editor pamti odabir: birač slika nudi prvo riječi s tim glasovima, „Složi” slaže po njima.
-        (sadrzaj as Odabir).po_glasovima = { glasovi, oznake, pozicija: filtar.pozicija, bez };
+        (sadrzaj as Odabir).po_glasovima = { glasovi, oznake, pozicija: filtar.pozicija, bez, ...(glasova.length ? { glasova } : {}) };
       }
       naslov = naslovListica(oznake, filtar.pozicija, bez, uz && vrsta === "slogovi");
     }
   } else {
     sadrzaj = slozi(vrsta, zaGenerator(await sveRijeci()), zadano);
   }
+  if (poGlasovima && glasova.length) naslov = [naslov, opisBrojaGlasova(glasova)].filter(Boolean).join(", ");
   return { vrsta, podrucje_id: podrucje, naslov, uputa: zadanaUputa(vrsta, sadrzaj), sadrzaj };
 }

@@ -745,3 +745,13 @@ odmah zapiše tamo i pita pri izlasku (beforeunload). Na vrhu je traka „Ovo je
 `/admin/zadaci/<id>?spremljeno=1`. Gotovi zadaci prikazuju samo spremljene; nespremljeni nacrti ovog preglednika
 su u zasebnom bloku iznad popisa (odbacivi, brišu se sami nakon 14 dana). „Dijete rješava” za nacrt ide na
 `/admin/zadaci/novi/dijete` (POST s vrstom i stilom). Izgovor (ElevenLabs) se generira tek za spremljen zadatak.
+
+### Broj glasova u riječi (2. 12. 2026., Anita)
+
+Riječi se mogu suziti po broju glasova (`brojGlasova` u `rima.ts`: LJ, NJ, DŽ su jedan glas; razmaci se ne broje).
+Skupine su `BROJEVI_GLASOVA` u `listic-glas.ts`: 2 (= 1–2), 3, 4, 5, 6 (= 6+); prazan izbor = bilo koja duljina.
+Tri mjesta: **Katalog** (stranica glasa, `?n=3,4`, oznaka „N glasa” na kartici), **„Po glasovima…”** (polje
+`glasova`; `nacrt.ts` filtrira riječi prije slaganja i dopiše „riječi od 3 glasa” u naslov; uparivanje,
+povezivanje i uljez pamte ga u `po_glasovima.glasova` za „Složi automatski”) i **birač slike** u uredniku
+(čipovi „Broj glasova”, izbor ostaje dok je urednik otvoren). Po slogovima kasnije: rastavljanje na slogove
+još ne valja u svim riječima (Anita).

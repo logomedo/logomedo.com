@@ -1,7 +1,7 @@
 // Radni listić po glasovima: koje riječi ulaze. Isto pravilo u obrascu (broj slika uživo) i na
 // poslužitelju (slaganje), pa broj na gumbu odgovara listiću.
 import { fonemi, SAMOGLASNICI } from "../fonemi.ts";
-import { brojSlogova } from "./rima.ts";
+import { brojGlasova, brojSlogova } from "./rima.ts";
 import { pozicijaGlasa } from "./slusanje.ts";
 import { kljuc, poCiljevima, type Odnos } from "./odnosi.ts";
 import { MAX_PAROVA, MAX_REDOVA } from "./vrste.ts";
@@ -14,6 +14,26 @@ export interface RijecGlasova { id: number; rijec: string; rima?: string | null;
  * `uz`: oznake odabranih glasova kad je uključeno „uz samoglasnike”: glas na toj poziciji ima do sebe samo
  * samoglasnike (inicijalno SOK, SAT, ne STOL ni SNIJEG; medijalno KOSA, ne MASKA; finalno NOS, ne PAS-T…).
  */
+/**
+ * Broj glasova u riječi (2. 12. 2026., Anita): LJ, NJ, DŽ su jedan glas (`brojGlasova`). Izbor je 2 (i manje),
+ * 3, 4, 5 i 6 (i više); prazan izbor = bilo koja duljina. Isto u Katalogu, „Po glasovima…” i biraču slike.
+ */
+export const BROJEVI_GLASOVA = [2, 3, 4, 5, 6] as const;
+export const oznakaBrojaGlasova = (n: number) => (n >= 6 ? "6+" : n <= 2 ? "1–2" : String(n));
+/** Skupina riječi po broju glasova (1–2 → 2, 6 i više → 6), ili null za riječ bez slova. */
+export function skupinaGlasova(rijec: string): number | null {
+  const n = brojGlasova(rijec);
+  return n ? Math.max(2, Math.min(6, n)) : null;
+}
+export const uBrojuGlasova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || odabrani.includes(skupinaGlasova(rijec) ?? -1);
+/** „riječi od 3 i 4 glasa” za naslov zadatka. */
+export function opisBrojaGlasova(odabrani: readonly number[]): string {
+  if (!odabrani.length) return "";
+  const o = [...odabrani].sort((a, b) => a - b).map(oznakaBrojaGlasova);
+  const zadnji = odabrani.length === 1 ? Math.max(...odabrani) : Math.max(...odabrani);
+  return `riječi od ${o.length > 1 ? `${o.slice(0, -1).join(", ")} i ${o.at(-1)}` : o[0]} ${zadnji >= 5 ? "glasova" : "glasa"}`;
+}
+
 export interface FiltarListica { glasovi: number[]; pozicija: string; bez: string[]; uz?: string[] }
 
 /** Pozicija pojave glasa u nizu fonema (bez skupine: ona nikad nije uz samoglasnik). */

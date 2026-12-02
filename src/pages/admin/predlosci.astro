@@ -1,7 +1,7 @@
 ---
 import AdminOkvir from "../../components/AdminOkvir.astro";
 import { logopedskiMod, podrucja as svaPodrucja, zaListic } from "../../lib/zadaci/baza";
-import { BROJEVI_LISTICA, jePoGlasovima, ZADANO_SLIKA } from "../../lib/zadaci/listic-glas";
+import { BROJEVI_GLASOVA, BROJEVI_LISTICA, jePoGlasovima, oznakaBrojaGlasova, ZADANO_SLIKA } from "../../lib/zadaci/listic-glas";
 import { ODNOSI, ODNOSI_POPIS, odnosiZa, type Odnos } from "../../lib/zadaci/odnosi";
 import { PODJELE, poPodjeli, type Podjela } from "../../lib/podjele-glasova";
 import { ABECEDA, BROJ_STAVKI, PRAVILA_RAZVRSTAVANJA, VRSTE, type PraviloRazvrstavanja, type Vrsta } from "../../lib/zadaci/vrste";
@@ -138,6 +138,12 @@ const shema: Record<Vrsta, string> = {
         <label class="pozicija uz" data-za="listic slogovi" title="Do glasa su samo samoglasnici: SOK, SAT, KOSA, NOS (ne STOL, SNIJEG, MASKA)">
           <input type="checkbox" name="uz_samoglasnike" value="1" disabled /> Uz samoglasnike <span class="blijedo">(SOK, SAT, a ne STOL, SNIJEG)</span>
         </label>
+        <fieldset data-za="listic slogovi odabir povezivanje uljez prvi_glas pozicija_glasa">
+          <legend>Broj glasova u riječi <span class="blijedo">(LJ, NJ, DŽ su jedan glas; bez odabira bilo koja duljina)</span></legend>
+          <div class="cipovi">
+            {BROJEVI_GLASOVA.map((n) => <label class="cip"><input type="checkbox" name="glasova" value={n} /><span>{oznakaBrojaGlasova(n)}</span></label>)}
+          </div>
+        </fieldset>
         <fieldset data-za="listic slogovi odabir povezivanje uljez">
           <legend>Bez glasova <span class="blijedo">(nijedna riječ ih nema nigdje)</span></legend>
           <div class="cipovi">
@@ -174,7 +180,7 @@ const shema: Record<Vrsta, string> = {
 <script>
   // „Po glasovima…”: isti dijalog za sve predloške koji ga imaju; vidljiva su polja te vrste (`data-za`),
   // a ispod piše koliko će građe biti (isto pravilo kao poslužitelj).
-  import { brojSlika, moguce, naslovListica, poPozicijama, poPrvomGlasu, rasporedOdnosa, type RijecGlasova, type VrstaPoGlasovima } from "../../lib/zadaci/listic-glas";
+  import { brojSlika, moguce, naslovListica, poPozicijama, poPrvomGlasu, rasporedOdnosa, uBrojuGlasova, type RijecGlasova, type VrstaPoGlasovima } from "../../lib/zadaci/listic-glas";
   import { ABECEDA, brojStavki, KOJE_SLOVO_MAX, MAX_KARTICA_LISTICA } from "../../lib/zadaci/vrste";
   import { PODJELE, poPodjeli, type Podjela } from "../../lib/podjele-glasova";
   import { ODNOSI, type Odnos } from "../../lib/zadaci/odnosi";
@@ -186,7 +192,9 @@ const shema: Record<Vrsta, string> = {
   const forma = dijalog?.querySelector<HTMLFormElement>("form.listic");
   const podaci = document.getElementById("listic-rijeci");
   if (dijalog && forma && podaci) {
-    const rijeci: RijecGlasova[] = JSON.parse(podaci.textContent ?? "[]");
+    const sveRijeci: RijecGlasova[] = JSON.parse(podaci.textContent ?? "[]");
+    // Broj glasova u riječi: brojanje ispod dijaloga gleda samo riječi te duljine (isto kao poslužitelj).
+    let rijeci = sveRijeci;
     const polje = (ime: string) => forma.querySelector(`[name=${ime}]`) as unknown as HTMLInputElement | HTMLSelectElement;
     const poz = polje("pozicija") as HTMLSelectElement;
     const ishod = forma.querySelector(".ishod") as HTMLElement;
@@ -198,6 +206,8 @@ const shema: Record<Vrsta, string> = {
     const mnozina = (n: number, jedan: string, dva: string, pet: string) =>
       `${n} ${n % 10 === 1 && n % 100 !== 11 ? jedan : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? dva : pet}`;
     const osvjezi = () => {
+      const duljine = odabrani("glasova").map((x) => Number(x.value));
+      rijeci = sveRijeci.filter((r) => uBrojuGlasova(r.rijec, duljine));
       const g = odabrani("glas"), bez = odabrani("bez").map((x) => x.value);
       const oznake = g.map((x) => x.nextElementSibling!.textContent!);
       poz.disabled = !g.length || vrsta === "prvi_glas" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa";

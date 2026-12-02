@@ -62,7 +62,8 @@ export function rasporedListica(n: number, raspored: RasporedListica | undefined
  * Glasovi odabrani pri izradi (predložak „po glasovima”): editor ih nudi prve pri biranju slike i po njima
  * slaže „Složi automatski”. `glasovi` su id-jevi glasova, `oznake` njihova slova (za natpis), `bez` isključeni glasovi.
  */
-export interface GlasoviZadatka { glasovi: number[]; oznake: string[]; pozicija: string; bez: string[] }
+/** `glasova`: samo riječi s tim brojem glasova (2 = do 2, 6 = 6 i više; listic-glas.ts `BROJEVI_GLASOVA`). */
+export interface GlasoviZadatka { glasovi: number[]; oznake: string[]; pozicija: string; bez: string[]; glasova?: number[] }
 export interface Odabir { odnos: Odnos; po_glasovima?: GlasoviZadatka; stavke: { zadana: Id; ponudeno: Id[]; tocno: number }[] }
 /** `desno_redoslijed[k]` = indeks para čija je desna slika na k-tom mjestu desnog stupca. */
 export interface Povezivanje { odnos: Odnos; po_glasovima?: GlasoviZadatka; parovi: { lijevo: Id; desno: Id }[]; desno_redoslijed: number[] }
@@ -418,9 +419,10 @@ function glasoviZadatka(x: unknown): { po_glasovima?: GlasoviZadatka } {
   const glasovi = niz(o.glasovi, 40, (g) => Number(g)).filter((g) => Number.isInteger(g) && g > 0);
   const oznake = niz(o.oznake, 40, (g) => String(g).slice(0, 4));
   const bez = niz(o.bez, 40, (g) => String(g)).filter((g) => ABECEDA.includes(g));
-  if (!glasovi.length && !bez.length) return {};
+  const glasova = [...new Set(niz(o.glasova, 5, (g) => Number(g)).filter((g) => Number.isInteger(g) && g >= 2 && g <= 6))];
+  if (!glasovi.length && !bez.length && !glasova.length) return {};
   const pozicija = POZICIJE_GLASA.includes(String(o.pozicija)) && glasovi.length ? String(o.pozicija) : "";
-  return { po_glasovima: { glasovi, oznake: oznake.length === glasovi.length ? oznake : glasovi.map(String), pozicija, bez } };
+  return { po_glasovima: { glasovi, oznake: oznake.length === glasovi.length ? oznake : glasovi.map(String), pozicija, bez, ...(glasova.length ? { glasova } : {}) } };
 }
 
 /** Iz bilo čega napravi ispravan sadržaj vrste; nepoznato odbacuje. */
