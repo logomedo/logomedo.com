@@ -479,3 +479,10 @@ test("Gdje je glas s više glasova: svaka slika svoj glas, uputa i provjera po g
   assert.ok(j.slike.every((x) => !x.glas));
   assert.equal(zadanaUputa("pozicija_glasa", j), uputaPozicije("K"));
 });
+
+test("Pozicija glasa „Gdje se nalaze glasovi” bez odabira: više nasumičnih glasova", () => {
+  const r = (id: number, rijec: string): RijecZadatka => ({ id, rijec, rima: null, slogova: 2, slika: `${id}.png` });
+  const rijeci = [r(1, "Kuća"), r(2, "Ruka"), r(3, "Mak"), r(4, "Bor"), r(5, "Sova"), r(6, "Lopta"), r(7, "Sol"), r(8, "Pile"), r(9, "Lama"), r(10, "Kapa")];
+  const s = slozi("pozicija_glasa", rijeci, { stavki: 6, nacin: "vise" }) as PozicijaGlasa;
+  assert.ok(new Set(s.slike.map((x) => x.glas)).size > 1);
+});

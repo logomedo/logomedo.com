@@ -330,7 +330,7 @@ export const VRSTE: Record<Vrsta, { naziv: string; opis: string; uputa: string; 
     uputa: UPUTE_KOJEG_SLOVA.ispis, ispis: "Zaokruži slovo", odnos: false,
   },
   pozicija_glasa: {
-    naziv: "Gdje je glas?", opis: "Ispod slike su tri kruga: dijete odabere prvi, srednji ili zadnji, ovisno o tome je li glas na početku, u sredini ili na kraju riječi.",
+    naziv: "Pozicija glasa u riječi", opis: "Ispod slike su tri kruga: dijete odabere prvi, srednji ili zadnji, ovisno o tome je li glas na početku, u sredini ili na kraju riječi.",
     uputa: UPUTE_POZICIJE.ispis.replace("glas {glas}", "glas"), ispis: "Oboji krug", odnos: false,
   },
 };
@@ -892,7 +892,15 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
   if (v === "scena") return prazno("scena");   // scenu slaže logoped: slike ovise o pozadini
   if (v === "slogovi") return slozSlogove(NACINI_SLOGOVA.includes(p.nacin as NacinSlogova) ? (p.nacin as NacinSlogova) : "duljina", cilj ? rijeci.filter(cilj) : rijeci, p.stavki, 4, rnd);
   if (v === "koje_slovo") return slozKojeSlovo(n, p.slova, rnd);
-  if (v === "pozicija_glasa") return slozPozicije(p.slova?.length ? p.slova : null, rijeci, n, rnd);
+  if (v === "pozicija_glasa") {
+    // „Gdje se nalaze glasovi” bez odabira: tri nasumična glasa s barem dvije riječi.
+    if (p.nacin === "vise" && !p.slova?.length) {
+      const jedne = rijeci.filter((r) => !r.znak && r.slika && jednaRijec(r.rijec));
+      const glasovi = promijesaj(ABECEDA, rnd).filter((g) => jedne.filter((r) => pozicijaGlasa(g, r.rijec) !== null).length >= 2).slice(0, 3);
+      return slozPozicije(glasovi, rijeci, n, rnd);
+    }
+    return slozPozicije(p.slova?.length ? p.slova : null, rijeci, n, rnd);
+  }
   if (v === "razvrstavanje") return slozRazvrstavanje(jePraviloRazvrstavanja(p.nacin) ? p.nacin : "prvi_glas", rijeci, n, { slova: p.slova, cilj }, rnd);
   if (v === "prvi_glas") {
     // Slova za koja katalog ima dovoljno slika, svako jednom; krugova koliko traži `stavki` (do 6).

@@ -716,7 +716,9 @@ svaka slika nosi `glas` (`SlikaPozicije.glas`, `glasSlike`/`glasoviPozicije` u `
 Dijalog „Po glasovima…” prima više glasova (slike redom K, O, L…, svaki glas kroz početak/sredinu/kraj, riječ se
 ne ponavlja); u uredniku kvačica „Različiti glasovi” i izbornik glasa ispod svake slike. Uputa za više glasova:
 `UPUTE_POZICIJE.vise`. PDF: `rasporedPozicije(…, modPozicije(t))` oduzme mjesto za slovo (`POZICIJA_GLAS` 26 mm
-gore ili `POZICIJA_SLOVO` 10 mm po redu).
+gore ili `POZICIJA_SLOVO` 10 mm po redu). Kartica u predlošcima se zove „Pozicija glasa u riječi” i ima dva gumba
+(Anitin prijedlog): „Gdje se nalazi glas” (jedan glas u različitim riječima, dijalog pušta jedan glas) i „Gdje se
+nalaze glasovi” (različiti glasovi; bez logopedskog moda `nacin: "vise"` uzme tri nasumična glasa).
 - `pozicijaGlasa(glas, rijec)` po fonemima (LJ je jedan glas): riječ bez glasa ili s glasom dvaput (LULA za L) nije
   jednoznačna i editor je javlja; pozicija se računa sama, logoped je može prepisati.
 - Generator (`slozPozicije`) slaže podjednako po pozicijama; bez zadanog glasa bira glas koji katalog ima na sve tri.

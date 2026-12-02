@@ -26,7 +26,9 @@ const gumbi: Record<Vrsta, { tekst: string; nacin?: string }[]> = {
   percepcija: [{ tekst: "Nađi različitu", nacin: "razlicitu" }, { tekst: "Nađi dvije iste", nacin: "par" }],
   prvi_glas: [{ tekst: "Kolo slova" }], scena: [{ tekst: "Nova scena" }],
   razvrstavanje: (Object.keys(PRAVILA_RAZVRSTAVANJA) as PraviloRazvrstavanja[]).map((nacin) => ({ tekst: PRAVILA_RAZVRSTAVANJA[nacin].naziv, nacin })),
-  koje_slovo: [{ tekst: "Nasumični glasovi" }], pozicija_glasa: [{ tekst: "Nasumičan glas" }],
+  koje_slovo: [{ tekst: "Nasumični glasovi" }],
+  // Pozicija glasa u riječi (2. 12. 2026., Anita): jedan glas u različitim riječima ili različiti glasovi.
+  pozicija_glasa: [{ tekst: "Gdje se nalazi glas", nacin: "jedan" }, { tekst: "Gdje se nalaze glasovi", nacin: "vise" }],
 };
 const podrucjeVrste = (kod: Vrsta) => listovi.find((p) => p.slug === zadano[kod]);
 // Odnos ima svoje podpodručje (rima u „Prepoznavanje rime”, prvi glas u „Prvi glas u riječi”…); bez para ostaje prazno.
@@ -38,7 +40,7 @@ const poRedu = [...listovi.flatMap((l) => vrste.filter(([kod]) => podrucjeVrste(
 const naslovDijaloga: Record<string, string> = {
   listic: "Radni listić po glasovima", slogovi: "Prebrajanje po glasovima", odabir: "Uparivanje po glasovima",
   povezivanje: "Povezivanje po glasovima", uljez: "Izbaci uljeza po glasovima", prvi_glas: "Prvi glas: kolo staje na odabranim glasovima",
-  koje_slovo: "Koji glas čuješ: glasovi koje dijete razlikuje", pozicija_glasa: "Gdje je glas: odabrani glasovi",
+  koje_slovo: "Koji glas čuješ: glasovi koje dijete razlikuje", pozicija_glasa: "Pozicija glasa u riječi",
 };
 
 // Mala shema rasporeda svake vrste (kvadratići = slike).
@@ -83,12 +85,16 @@ const shema: Record<Vrsta, string> = {
               </label>
             )}
             <div class="gumbi">
-              {gumbi[kod].map((g) => mod && VRSTE[kod].odnos
+              {gumbi[kod].map((g) => mod && kod === "pozicija_glasa"
+                // Pozicija glasa: oba gumba otvaraju izbor glasova; „Gdje se nalazi glas” pušta samo jedan.
+                ? <button class="gumb glavni mali" type="button" data-po-glasovima={kod} data-nacin={g.nacin} data-podrucje={podrucjeVrste(kod)?.id ?? ""}
+                    data-naslov={g.nacin === "jedan" ? "Gdje se nalazi glas (jedan glas u različitim riječima)" : "Gdje se nalaze glasovi (različiti glasovi u različitim riječima)"}>{g.tekst}</button>
+                : mod && VRSTE[kod].odnos
                 // Logopedski mod: odnos otvara izbor glasova (bez odabira glasa složi se iz cijelog kataloga).
                 ? <button class="gumb glavni mali" type="button" data-po-glasovima={kod} data-odnos={g.nacin} data-naslov={`${v.naziv}: ${g.tekst.toLocaleLowerCase("hr")}`}>{g.tekst}</button>
                 : <button class="gumb glavni mali" type="submit" name={g.nacin ? "nacin" : undefined} value={g.nacin}
                   data-podrucje-gumba={VRSTE[kod].odnos && g.nacin ? idPodrucjaOdnosa(g.nacin) : undefined}>{g.tekst}</button>)}
-              {mod && jePoGlasovima(kod) && !VRSTE[kod].odnos && <button class="gumb mali" type="button" data-po-glasovima={kod} data-podrucje={podrucjeVrste(kod)?.id ?? ""} data-naslov={naslovDijaloga[kod]}>Po glasovima…</button>}
+              {mod && jePoGlasovima(kod) && !VRSTE[kod].odnos && kod !== "pozicija_glasa" && <button class="gumb mali" type="button" data-po-glasovima={kod} data-podrucje={podrucjeVrste(kod)?.id ?? ""} data-naslov={naslovDijaloga[kod]}>Po glasovima…</button>}
             </div>
           </form>
         ))}
@@ -103,13 +109,14 @@ const shema: Record<Vrsta, string> = {
       <p class="objasnjenje" data-za="odabir povezivanje uljez">Za svaki odabrani glas jedan red (par): zadana (lijeva) slika ima taj glas, ostale su bilo koje u tom odnosu. Bez odabira glasa: odabrani broj nasumičnih iz cijelog kataloga.</p>
       <p class="objasnjenje" data-za="prvi_glas">Svaki odabrani glas je jedan krug (najviše 6): kolo stane na njemu, a dijete traži slike koje počinju tim glasom.</p>
       <p class="objasnjenje" data-za="koje_slovo">Svaki odabrani glas je jedan zadatak (najviše 12). Ostali odabrani glasovi su uvijek među slovima, da dijete razlikuje baš njih (npr. S, Š, Z, Ž); ostala slova su slična i nasumična.</p>
-      <p class="objasnjenje" data-za="pozicija_glasa">Jedan glas: napisan je veliko prije slika, a slike su podjednako s glasom na početku, u sredini i na kraju riječi. Više glasova: svaka slika ima svoj glas napisan iznad nje.</p>
+      <p class="objasnjenje" data-za="pozicija_glasa" data-jedan>Odaberi jedan glas. Napisan je veliko prije slika, a slike su podjednako s glasom na početku, u sredini i na kraju riječi.</p>
+      <p class="objasnjenje" data-za="pozicija_glasa" data-vise>Odaberi dva ili više glasova. Svaka slika ima svoj glas napisan iznad nje, redom po glasovima.</p>
       <div class="glas">
         <label class="pozicija" data-za="odabir povezivanje uljez">Odnos
           <select name="nacin" data-odnos>{ODNOSI_POPIS.map((o) => <option value={o} data-podrucje={idPodrucjaOdnosa(o)} data-bez-uljeza={o === "ista_rijec" ? "" : undefined}>{ODNOSI[o].naziv}</option>)}</select>
         </label>
         <fieldset>
-          <legend><span data-za="listic slogovi odabir povezivanje uljez">Riječ ima glas <span class="blijedo">(jedan ili više; bez odabira iz cijelog kataloga)</span></span><span data-za="prvi_glas">Glasovi na kolu</span><span data-za="koje_slovo">Glasovi koje dijete razlikuje</span><span data-za="pozicija_glasa">Glas <span class="blijedo">(jedan ili više)</span></span></legend>
+          <legend><span data-za="listic slogovi odabir povezivanje uljez">Riječ ima glas <span class="blijedo">(jedan ili više; bez odabira iz cijelog kataloga)</span></span><span data-za="prvi_glas">Glasovi na kolu</span><span data-za="koje_slovo">Glasovi koje dijete razlikuje</span><span data-za="pozicija_glasa">Glas <span class="blijedo" data-jedan>(jedan)</span><span class="blijedo" data-vise>(dva ili više)</span></span></legend>
           {/* Glasovi po podjeli (zadano mjesto tvorbe, kao katalog); naziv skupine odabere ili odznači cijelu skupinu. */}
           <label class="podjela">Složi po
             <select data-podjela>{(Object.keys(PODJELE) as Podjela[]).map((p) => <option value={p}>{PODJELE[p].naziv}</option>)}</select>
@@ -186,6 +193,8 @@ const shema: Record<Vrsta, string> = {
     const gumb = forma.querySelector("button[type=submit]") as HTMLButtonElement;
     const odabrani = (ime: string) => [...forma.querySelectorAll<HTMLInputElement>(`input[name=${ime}]:checked`)];
     let vrsta: VrstaPoGlasovima = "listic";
+    // Pozicija glasa: „Gdje se nalazi glas” (jedan glas) ili „Gdje se nalaze glasovi” (više).
+    let jedanGlas = false;
     const mnozina = (n: number, jedan: string, dva: string, pet: string) =>
       `${n} ${n % 10 === 1 && n % 100 !== 11 ? jedan : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? dva : pet}`;
     const osvjezi = () => {
@@ -271,12 +280,17 @@ const shema: Record<Vrsta, string> = {
         forma.querySelector("[data-broj-naziv]")!.textContent = sKartice.closest("label")!.firstChild!.textContent!.trim();
       }
       if (b.dataset.odnos) { (forma.querySelector("select[data-odnos]") as unknown as HTMLSelectElement).value = b.dataset.odnos; pozicijaOdnosa(); }
+      jedanGlas = vrsta === "pozicija_glasa" && b.dataset.nacin === "jedan";
+      if (jedanGlas) odabrani("glas").slice(1).forEach((x) => { x.checked = false; });
+      skupineEl.classList.toggle("jedan", jedanGlas);
       forma.querySelectorAll<HTMLElement>("[data-za]").forEach((el) => {
         const vidi = el.dataset.za!.split(" ").includes(vrsta);
         el.hidden = !vidi;
         // Skrivena polja se ne šalju (inače bi npr. „bez” s listića ostao u prvom glasu).
         el.querySelectorAll<HTMLInputElement>("input, select").forEach((x) => { if (x.name !== "pozicija") x.disabled = !vidi; });
       });
+      forma.querySelectorAll<HTMLElement>("[data-jedan]").forEach((el) => { el.hidden = (el.dataset.za ? el.hidden : false) || !jedanGlas; });
+      forma.querySelectorAll<HTMLElement>("[data-vise]").forEach((el) => { el.hidden = (el.dataset.za ? el.hidden : false) || jedanGlas || vrsta !== "pozicija_glasa"; });
 
       osvjezi();
       dijalog.showModal();
@@ -313,11 +327,16 @@ const shema: Record<Vrsta, string> = {
     izborPodjele.addEventListener("change", () => { sloziCipove(izborPodjele.value as Podjela); try { localStorage.setItem("predlosci-podjela", izborPodjele.value); } catch {} });
     skupineEl.addEventListener("click", (e) => {
       const b = (e.target as HTMLElement).closest<HTMLButtonElement>(".naziv-skupine");
-      if (!b) return;
+      if (!b || jedanGlas) return;
       const sve = [...b.parentElement!.querySelectorAll<HTMLInputElement>("input[name=glas]")];
       const ukljuci = !sve.every((x) => x.checked);
       sve.forEach((x) => { x.checked = ukljuci; });
       osvjezi();
+    });
+    // Jedan glas: novi glas zamijeni prethodni (ide prije osvjezi).
+    forma.addEventListener("change", (e) => {
+      const t = e.target as HTMLInputElement;
+      if (jedanGlas && t.name === "glas" && t.checked) odabrani("glas").forEach((x) => { if (x !== t) x.checked = false; });
     });
     forma.addEventListener("change", osvjezi);
     forma.addEventListener("input", (e) => { if ((e.target as HTMLInputElement).name === "stavki") osvjezi(); });
