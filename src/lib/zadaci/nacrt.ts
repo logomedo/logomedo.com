@@ -26,8 +26,8 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
   const glasovi = f.getAll("glas").map(Number).filter((n) => n > 0);
   const pozicija = String(f.get("pozicija") ?? "");
   const bez = f.getAll("bez").map(String).filter((x) => ABECEDA.includes(x));
-  // Broj glasova u riječi (2, 3, 4, 5, 6+): samo riječi te duljine; prazno = bilo koja.
-  const glasova = [...new Set(f.getAll("glasova").map(Number).filter((n) => n >= 2 && n <= 6))];
+  // Broj glasova u riječi (točan broj, može ih biti više): samo riječi te duljine; prazno = bilo koja.
+  const glasova = [...new Set(f.getAll("glasova").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30))];
   const duljina = <T extends { rijec: string; znak?: boolean }>(r: T[]) => r.filter((x) => x.znak || uBrojuGlasova(x.rijec, glasova));
   const poGlasovima = f.get("po_glasovima") === "1" && jePoGlasovima(vrsta) && pozicija in POZICIJE_LISTICA && await logopedskiMod(email);
   const nacin = String(f.get("nacin") ?? "");

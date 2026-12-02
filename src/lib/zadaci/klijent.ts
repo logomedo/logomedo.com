@@ -6,7 +6,7 @@
 
 import { obrisiNacrt, zapisiNacrt } from "./nacrti";
 import { brojSlogova, izvediRimu } from "./rima.ts";
-import { BROJEVI_GLASOVA, ciljeviGlasova, naslovListica, odgovara, oznakaBrojaGlasova, redovaZaGlasove, uBrojuGlasova, type RijecGlasova, type VrstaOdnosa } from "./listic-glas.ts";
+import { brojeviGlasova, ciljeviGlasova, glasaUz, naslovListica, odgovara, redovaZaGlasove, uBrojuGlasova, type RijecGlasova, type VrstaOdnosa } from "./listic-glas.ts";
 import { jeZadanaUputa, ODNOSI, odnosiZa, oznakaKljuca, uOdnosu, type Odnos } from "./odnosi.ts";
 import {
   BROJ_STAVKI, brojStavki, brojUZadatku, odnosOd, provjeri, rijeciU, zadanaUputa, slikaUStilu, slozi, slozRed, tocnaPolja, izmjenaCss, VRSTE, IZMJENE, PONUDENIH, U_REDU, MAX_GUMBA, MAX_REDOVA, POLJA_MIN, POLJA_MAX, UPUTE_PERCEPCIJE,
@@ -173,10 +173,11 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
         znakovi ? null : h("button", { type: "button", class: `z-cip${samoSlika ? " on" : ""}`, onclick: () => { samoSlika = !samoSlika; koliko = KORAK; crtaj(); } }, "Samo sa slikom"),
         pg && !znakovi ? h("button", { type: "button", class: `z-cip${poGlasu ? " on" : ""}`, onclick: () => { poGlasu = !poGlasu; koliko = KORAK; crtaj(); } }, naslovListica(pg.oznake, pg.pozicija, pg.bez)) : null,
         znakovi ? null : h("span", { class: "z-filtri-glasova" }, h("span", { class: "sitno blijedo" }, "Broj glasova:"),
-          ...BROJEVI_GLASOVA.map((n) => h("button", {
-            type: "button", class: `z-cip${biracGlasova.includes(n) ? " on" : ""}`, title: n >= 6 ? "6 i više glasova" : n <= 2 ? "1 ili 2 glasa" : n === 5 ? "5 glasova" : `${n} glasa`,
+          // Samo brojevi koje riječi imaju, uz broj riječi: „3 – 12”.
+          ...brojeviGlasova(p.rijeci.filter((r) => !r.znak && (!samoJedne || jednaRijec(r.rijec)))).map(([n, koliko_]) => h("button", {
+            type: "button", class: `z-cip${biracGlasova.includes(n) ? " on" : ""}`, title: `${koliko_} riječi od ${n} ${glasaUz(n)}`,
             onclick: () => { biracGlasova = biracGlasova.includes(n) ? biracGlasova.filter((x) => x !== n) : [...biracGlasova, n]; koliko = KORAK; crtaj(); },
-          }, oznakaBrojaGlasova(n)))),
+          }, `${n} – ${koliko_}`))),
       );
       if (znakovi) {
         // Znak se traži točno (b nije B), a mreža ide redom: velika, mala, brojke.

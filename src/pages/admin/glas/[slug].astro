@@ -5,7 +5,7 @@ import { glas as nadjiGlas, rijeciGlasa, stilIzUrla, zapamtiStil, NAZIV_POZICIJE
 import { POZICIJE, type Pozicija } from "../../../lib/fonemi";
 import { smijeNa } from "../../../lib/admin/rute";
 import { opisGlasa } from "../../../lib/podjele-glasova";
-import { BROJEVI_GLASOVA, oznakaBrojaGlasova, skupinaGlasova, uBrojuGlasova } from "../../../lib/zadaci/listic-glas";
+import { brojeviGlasova, glasaUz, uBrojuGlasova } from "../../../lib/zadaci/listic-glas";
 import { brojGlasova } from "../../../lib/zadaci/rima";
 
 const g = await nadjiGlas(Astro.params.slug!);
@@ -20,8 +20,8 @@ const pozicije = POZICIJE.filter((p) => p.kod !== "skupina" || g.skupine || sve.
 const trazena = Astro.url.searchParams.get("p") as Pozicija | null;
 const p = pozicije.some((x) => x.kod === trazena) ? trazena : null;
 const filtar = Astro.url.searchParams.get("f") ?? "";
-// Broj glasova u riječi (?n=3,4): LJ, NJ, DŽ su jedan glas; 2 = do 2, 6 = 6 i više (listic-glas.ts).
-const duljine = (Astro.url.searchParams.get("n") ?? "").split(",").map(Number).filter((n) => (BROJEVI_GLASOVA as readonly number[]).includes(n));
+// Broj glasova u riječi (?n=3,4): točan broj, LJ, NJ, DŽ su jedan glas (listic-glas.ts).
+const duljine = (Astro.url.searchParams.get("n") ?? "").split(",").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30);
 // Riječ s više pozicija istog glasa (S medijalno i finalno) u „Sve” je jedna kartica.
 const poRijeci = new Map<number, string[]>();
 for (const r of sve) poRijeci.set(r.id, [...(poRijeci.get(r.id) ?? []), NAZIV_POZICIJE[r.pozicija]]);
@@ -43,7 +43,10 @@ const url = (izmjena: Record<string, string | null>) => {
 const ovdje = url({});
 // Koliko riječi (u odabranoj poziciji) ima svaki broj glasova; klik uključi ili isključi taj broj.
 const uPoziciji = sve.filter((r, i) => (p ? r.pozicija === p : sve.findIndex((x) => x.id === r.id) === i));
-const brojDuljine = (n: number) => uPoziciji.filter((r) => skupinaGlasova(r.rijec) === n).length;
+// Samo brojevi glasova koje riječi ovdje imaju (i odabrani, da se mogu isključiti).
+const postojeci = brojeviGlasova(uPoziciji);
+for (const n of duljine) if (!postojeci.some(([x]) => x === n)) postojeci.push([n, 0]);
+postojeci.sort((a, b) => a[0] - b[0]);
 const prebaciDuljinu = (n: number) => { const d = duljine.includes(n) ? duljine.filter((x) => x !== n) : [...duljine, n].sort((a, b) => a - b); return url({ n: d.length ? d.join(",") : null }); };
 const nazivGlasova = (n: number) => (n === 1 ? "glas" : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? "glasa" : "glasova");
 ---
@@ -83,8 +86,8 @@ const nazivGlasova = (n: number) => (n === 1 ? "glas" : n % 10 >= 2 && n % 10 <=
     </nav>
     <nav class="filtri" aria-label="Broj glasova">
       <span class="blijedo sitno">Broj glasova:</span>
-      {BROJEVI_GLASOVA.map((n) => (
-        <a href={prebaciDuljinu(n)} class:list={["oznaka", { med: duljine.includes(n) }]} title={n >= 6 ? "6 i više glasova" : n <= 2 ? "1 ili 2 glasa" : undefined}>{oznakaBrojaGlasova(n)} <span class="blijedo">{brojDuljine(n)}</span></a>
+      {postojeci.map(([n, k]) => (
+        <a href={prebaciDuljinu(n)} class:list={["oznaka", { med: duljine.includes(n) }]} title={`${k} riječi od ${n} ${glasaUz(n)}`}>{n} – {k}</a>
       ))}
       {duljine.length > 0 && <a href={url({ n: null })} class="oznaka">Sve duljine</a>}
     </nav>

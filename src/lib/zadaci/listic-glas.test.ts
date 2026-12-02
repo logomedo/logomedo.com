@@ -92,15 +92,11 @@ test("po pozicijama: glas točno jednom na početku, u sredini, na kraju", () =>
   assert.deepEqual(poPozicijama([R("SAT"), R("OSA"), R("NOS"), R("SOS"), R("LAV")], "S"), [1, 1, 1]);
 });
 
-test("broj glasova: LJ/NJ/DŽ jedan glas, skupine 1–2 … 6+, opis za naslov", async () => {
-  const { skupinaGlasova, uBrojuGlasova, opisBrojaGlasova } = await import("./listic-glas.ts");
-  assert.equal(skupinaGlasova("LJULJAČKA"), 6);   // LJ U LJ A Č K A = 7
-  assert.equal(skupinaGlasova("KONJ"), 3);        // K O NJ
-  assert.equal(skupinaGlasova("DŽEP"), 3);
-  assert.equal(skupinaGlasova("OKO"), 3);
-  assert.equal(skupinaGlasova("JA"), 2);
-  assert.equal(skupinaGlasova("KUĆA"), 4);
-  assert.ok(uBrojuGlasova("KONJ", [3]) && !uBrojuGlasova("KONJ", [4]) && uBrojuGlasova("KONJ", []));
+test("broj glasova: LJ/NJ/DŽ jedan glas, točan broj, popis postojećih s brojem riječi, opis za naslov", async () => {
+  const { brojeviGlasova, uBrojuGlasova, opisBrojaGlasova } = await import("./listic-glas.ts");
+  assert.ok(uBrojuGlasova("KONJ", [3]) && uBrojuGlasova("DŽEP", [3]) && !uBrojuGlasova("KONJ", [4]) && uBrojuGlasova("KONJ", []));
+  assert.ok(uBrojuGlasova("LJULJAČKA", [7]));
+  assert.deepEqual(brojeviGlasova([{ rijec: "KONJ" }, { rijec: "KUĆA" }, { rijec: "OKO" }, { rijec: "LJULJAČKA" }]), [[3, 2], [4, 1], [7, 1]]);
   assert.equal(opisBrojaGlasova([3]), "riječi od 3 glasa");
   assert.equal(opisBrojaGlasova([4, 3]), "riječi od 3 i 4 glasa");
   assert.equal(opisBrojaGlasova([5]), "riječi od 5 glasova");

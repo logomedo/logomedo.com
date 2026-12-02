@@ -15,23 +15,25 @@ export interface RijecGlasova { id: number; rijec: string; rima?: string | null;
  * samoglasnike (inicijalno SOK, SAT, ne STOL ni SNIJEG; medijalno KOSA, ne MASKA; finalno NOS, ne PAS-T…).
  */
 /**
- * Broj glasova u riječi (2. 12. 2026., Anita): LJ, NJ, DŽ su jedan glas (`brojGlasova`). Izbor je 2 (i manje),
- * 3, 4, 5 i 6 (i više); prazan izbor = bilo koja duljina. Isto u Katalogu, „Po glasovima…” i biraču slike.
+ * Broj glasova u riječi (2. 12. 2026., Anita): LJ, NJ, DŽ su jedan glas (`brojGlasova`). Točan broj, bez skupina
+ * („6+” je bio zbunjujući): nude se samo brojevi koje riječi stvarno imaju, uz broj riječi („3 – 12”). Prazan izbor
+ * = bilo koja duljina. Isto u Katalogu, „Po glasovima…” i biraču slike.
  */
-export const BROJEVI_GLASOVA = [2, 3, 4, 5, 6] as const;
-export const oznakaBrojaGlasova = (n: number) => (n >= 6 ? "6+" : n <= 2 ? "1–2" : String(n));
-/** Skupina riječi po broju glasova (1–2 → 2, 6 i više → 6), ili null za riječ bez slova. */
-export function skupinaGlasova(rijec: string): number | null {
-  const n = brojGlasova(rijec);
-  return n ? Math.max(2, Math.min(6, n)) : null;
+export const BROJ_GLASOVA_MAX = 30;
+export const uBrojuGlasova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || odabrani.includes(brojGlasova(rijec));
+/** Brojevi glasova koji postoje među riječima, s brojem riječi: [[2, 4], [3, 12], …], rastuće. */
+export function brojeviGlasova(rijeci: readonly { rijec: string }[]): [number, number][] {
+  const m = new Map<number, number>();
+  for (const r of rijeci) { const n = brojGlasova(r.rijec); if (n) m.set(n, (m.get(n) ?? 0) + 1); }
+  return [...m].sort((a, b) => a[0] - b[0]);
 }
-export const uBrojuGlasova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || odabrani.includes(skupinaGlasova(rijec) ?? -1);
+/** „glas” / „glasa” / „glasova” uz broj („od 3 glasa”, „od 5 glasova”). */
+export const glasaUz = (n: number) => (n % 10 >= 1 && n % 10 <= 4 && (n % 100 < 11 || n % 100 > 14) ? "glasa" : "glasova");
 /** „riječi od 3 i 4 glasa” za naslov zadatka. */
 export function opisBrojaGlasova(odabrani: readonly number[]): string {
   if (!odabrani.length) return "";
-  const o = [...odabrani].sort((a, b) => a - b).map(oznakaBrojaGlasova);
-  const zadnji = odabrani.length === 1 ? Math.max(...odabrani) : Math.max(...odabrani);
-  return `riječi od ${o.length > 1 ? `${o.slice(0, -1).join(", ")} i ${o.at(-1)}` : o[0]} ${zadnji >= 5 ? "glasova" : "glasa"}`;
+  const o = [...odabrani].sort((a, b) => a - b);
+  return `riječi od ${o.length > 1 ? `${o.slice(0, -1).join(", ")} i ${o.at(-1)}` : o[0]} ${glasaUz(o.at(-1)!)}`;
 }
 
 export interface FiltarListica { glasovi: number[]; pozicija: string; bez: string[]; uz?: string[] }

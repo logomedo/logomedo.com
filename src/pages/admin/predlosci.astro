@@ -1,7 +1,7 @@
 ---
 import AdminOkvir from "../../components/AdminOkvir.astro";
 import { logopedskiMod, podrucja as svaPodrucja, zaListic } from "../../lib/zadaci/baza";
-import { BROJEVI_GLASOVA, BROJEVI_LISTICA, jePoGlasovima, oznakaBrojaGlasova, ZADANO_SLIKA } from "../../lib/zadaci/listic-glas";
+import { BROJEVI_LISTICA, brojeviGlasova, jePoGlasovima, ZADANO_SLIKA } from "../../lib/zadaci/listic-glas";
 import { ODNOSI, ODNOSI_POPIS, odnosiZa, type Odnos } from "../../lib/zadaci/odnosi";
 import { PODJELE, poPodjeli, type Podjela } from "../../lib/podjele-glasova";
 import { ABECEDA, BROJ_STAVKI, PRAVILA_RAZVRSTAVANJA, VRSTE, type PraviloRazvrstavanja, type Vrsta } from "../../lib/zadaci/vrste";
@@ -139,9 +139,9 @@ const shema: Record<Vrsta, string> = {
           <input type="checkbox" name="uz_samoglasnike" value="1" disabled /> Uz samoglasnike <span class="blijedo">(SOK, SAT, a ne STOL, SNIJEG)</span>
         </label>
         <fieldset data-za="listic slogovi odabir povezivanje uljez prvi_glas pozicija_glasa">
-          <legend>Broj glasova u riječi <span class="blijedo">(LJ, NJ, DŽ su jedan glas; bez odabira bilo koja duljina)</span></legend>
+          <legend>Broj glasova u riječi <span class="blijedo">(broj glasova – koliko riječi; LJ, NJ, DŽ su jedan glas; bez odabira bilo koja duljina)</span></legend>
           <div class="cipovi">
-            {BROJEVI_GLASOVA.map((n) => <label class="cip"><input type="checkbox" name="glasova" value={n} /><span>{oznakaBrojaGlasova(n)}</span></label>)}
+            {brojeviGlasova(listic.rijeci).map(([n, k]) => <label class="cip"><input type="checkbox" name="glasova" value={n} /><span>{n} – {k}</span></label>)}
           </div>
         </fieldset>
         <fieldset data-za="listic slogovi odabir povezivanje uljez">

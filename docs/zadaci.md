@@ -749,7 +749,8 @@ su u zasebnom bloku iznad popisa (odbacivi, brišu se sami nakon 14 dana). „Di
 ### Broj glasova u riječi (2. 12. 2026., Anita)
 
 Riječi se mogu suziti po broju glasova (`brojGlasova` u `rima.ts`: LJ, NJ, DŽ su jedan glas; razmaci se ne broje).
-Skupine su `BROJEVI_GLASOVA` u `listic-glas.ts`: 2 (= 1–2), 3, 4, 5, 6 (= 6+); prazan izbor = bilo koja duljina.
+Točan broj, bez skupina (Anita: „6+” i „1–2” zbunjuju): nude se samo brojevi koje riječi stvarno imaju, uz broj
+riječi („3 – 12”, `brojeviGlasova` u `listic-glas.ts`); prazan izbor = bilo koja duljina.
 Tri mjesta: **Katalog** (stranica glasa, `?n=3,4`, oznaka „N glasa” na kartici), **„Po glasovima…”** (polje
 `glasova`; `nacrt.ts` filtrira riječi prije slaganja i dopiše „riječi od 3 glasa” u naslov; uparivanje,
 povezivanje i uljez pamte ga u `po_glasovima.glasova` za „Složi automatski”) i **birač slike** u uredniku
