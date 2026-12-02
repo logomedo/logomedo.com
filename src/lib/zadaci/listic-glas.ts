@@ -20,11 +20,13 @@ export interface RijecGlasova { id: number; rijec: string; rima?: string | null;
  * = bilo koja duljina. Isto u Katalogu, „Po glasovima…” i biraču slike.
  */
 export const BROJ_GLASOVA_MAX = 30;
-export const uBrojuGlasova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || odabrani.includes(brojGlasova(rijec));
+/** Izraz od više riječi (ČAROBNI ŠTAPIĆ, LUK-STRIJELA): samo za radni listić, broj glasova nema. */
+export const jeIzraz = (rijec: string) => /[\s-]/.test(rijec.trim());
+export const uBrojuGlasova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || (!jeIzraz(rijec) && odabrani.includes(brojGlasova(rijec)));
 /** Brojevi glasova koji postoje među riječima, s brojem riječi: [[2, 4], [3, 12], …], rastuće. */
 export function brojeviGlasova(rijeci: readonly { rijec: string }[]): [number, number][] {
   const m = new Map<number, number>();
-  for (const r of rijeci) { const n = brojGlasova(r.rijec); if (n) m.set(n, (m.get(n) ?? 0) + 1); }
+  for (const r of rijeci) { const n = jeIzraz(r.rijec) ? 0 : brojGlasova(r.rijec); if (n) m.set(n, (m.get(n) ?? 0) + 1); }
   return [...m].sort((a, b) => a[0] - b[0]);
 }
 /** „glas” / „glasa” / „glasova” uz broj („od 3 glasa”, „od 5 glasova”). */

@@ -207,7 +207,8 @@ const shema: Record<Vrsta, string> = {
       `${n} ${n % 10 === 1 && n % 100 !== 11 ? jedan : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? dva : pet}`;
     const osvjezi = () => {
       const duljine = odabrani("glasova").map((x) => Number(x.value));
-      rijeci = sveRijeci.filter((r) => uBrojuGlasova(r.rijec, duljine));
+      // Izrazi (ČAROBNI ŠTAPIĆ) samo za radni listić.
+      rijeci = sveRijeci.filter((r) => uBrojuGlasova(r.rijec, duljine) && (vrsta === "listic" || !/[\s-]/.test(r.rijec.trim())));
       const g = odabrani("glas"), bez = odabrani("bez").map((x) => x.value);
       const oznake = g.map((x) => x.nextElementSibling!.textContent!);
       poz.disabled = !g.length || vrsta === "prvi_glas" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa";

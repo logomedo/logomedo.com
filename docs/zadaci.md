@@ -756,3 +756,7 @@ Tri mjesta: **Katalog** (stranica glasa, `?n=3,4`, oznaka „N glasa” na karti
 povezivanje i uljez pamte ga u `po_glasovima.glasova` za „Složi automatski”) i **birač slike** u uredniku
 (čipovi „Broj glasova”, izbor ostaje dok je urednik otvoren). Po slogovima kasnije: rastavljanje na slogove
 još ne valja u svim riječima (Anita).
+
+Izrazi od više riječi (ČAROBNI ŠTAPIĆ, LUK-STRIJELA, MORSKI PAS, KAMP KUĆICA na produkciji 2. 12. 2026.) idu
+**samo u radni listić** (Anita, artikulacija): `slozi` ih izbaci za sve druge vrste, birač slike ih ne nudi,
+dijalog ih ne broji, a Katalog umjesto broja glasova piše „izraz · samo listić”.

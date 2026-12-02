@@ -104,7 +104,9 @@ const nazivGlasova = (n: number) => (n === 1 ? "glas" : n % 10 >= 2 && n % 10 <=
           <div class="ispod">
             <span class="rijec-tekst">{r.rijec}</span>
             <span class="znakovi">
-              <span class="oznaka" title="Broj glasova (LJ, NJ, DŽ su jedan glas)">{brojGlasova(r.rijec)} {nazivGlasova(brojGlasova(r.rijec))}</span>
+              {/[\s-]/.test(r.rijec.trim())
+                ? <span class="oznaka" title="Izraz od više riječi: koristi se samo u radnom listiću">izraz · samo listić</span>
+                : <span class="oznaka" title="Broj glasova (LJ, NJ, DŽ su jedan glas)">{brojGlasova(r.rijec)} {nazivGlasova(brojGlasova(r.rijec))}</span>}
               {!p && poRijeci.get(r.id)!.map((n) => <span class="oznaka">{n}</span>)}
               {!r.potvrdeno && <span class="oznaka info" title="Pozicija izvedena iz pravopisa, nije potvrđena">izvedeno</span>}
               {r.odobrena_id ? <span class="oznaka uspjeh"><Ikona ime="kvacica" velicina={12} /> odobreno</span> :

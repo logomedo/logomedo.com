@@ -28,7 +28,8 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
   const bez = f.getAll("bez").map(String).filter((x) => ABECEDA.includes(x));
   // Broj glasova u riječi (točan broj, može ih biti više): samo riječi te duljine; prazno = bilo koja.
   const glasova = [...new Set(f.getAll("glasova").map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= 30))];
-  const duljina = <T extends { rijec: string; znak?: boolean }>(r: T[]) => r.filter((x) => x.znak || uBrojuGlasova(x.rijec, glasova));
+  // Izrazi od više riječi (ČAROBNI ŠTAPIĆ) samo za radni listić.
+  const duljina = <T extends { rijec: string; znak?: boolean }>(r: T[]) => r.filter((x) => x.znak || (uBrojuGlasova(x.rijec, glasova) && (vrsta === "listic" || !/[\s-]/.test(x.rijec.trim()))));
   const poGlasovima = f.get("po_glasovima") === "1" && jePoGlasovima(vrsta) && pozicija in POZICIJE_LISTICA && await logopedskiMod(email);
   const nacin = String(f.get("nacin") ?? "");
   // Broj redova (parova, slika, krugova) s kartice predloška ili iz dijaloga; bez njega zadano vrste.

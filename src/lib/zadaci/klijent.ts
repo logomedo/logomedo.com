@@ -150,7 +150,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     let filtar: "sve" | "rima" | "ne-rima" = nacin ?? "sve";
     let samoSlika = false;
     // Slogovi i prvi glas: samo jedna riječ (izraz poput ČAROBNI ŠTAPIĆ nema smisla brojati).
-    const samoJedne = vrsta === "slogovi" || vrsta === "prvi_glas" || vrsta === "razvrstavanje" || vrsta === "pozicija_glasa";
+    // Izrazi (ČAROBNI ŠTAPIĆ) samo u radnom listiću (Anita, 2. 12. 2026.).
+    const samoJedne = vrsta !== "listic";
     // Riječi (slike) ili znakovi (slova, brojke); polje koje već ima znak otvara znakove.
     let znakovi = !!R(trenutna)?.znak;
     const KORAK = 120;

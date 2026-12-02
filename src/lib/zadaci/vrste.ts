@@ -869,6 +869,8 @@ function promijesaj<T>(a: T[], rnd: () => number): T[] {
 
 export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () => number = Math.random): Sadrzaj {
   // Istoznačnice: iz grupe jedna riječ, prednost ona s traženim glasom (KREVET ili POSTELJA, ne obje).
+  // Izrazi od više riječi (ČAROBNI ŠTAPIĆ) samo za radni listić (Anita, 2. 12. 2026.).
+  if (v !== "listic") sveRijeci = sveRijeci.filter((r) => r.znak || jednaRijec(r.rijec));
   const rijeci = jednaPoGrupi(sveRijeci, rnd, (r) => !!p.cilj?.(r) || !!p.ciljevi?.some((c) => c(r)));
   const odnos: Odnos = jeOdnos(p.nacin) ? p.nacin : "rima";
   const K = (r: RijecZadatka) => kljuc(odnos, r);
