@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { slogovi } from "./slogovi.ts";
+import { jasanPrviSlog, slogovi } from "./slogovi.ts";
 import { brojSlogova } from "./rima.ts";
 
 const ocekivano: Record<string, string> = {
@@ -17,9 +17,8 @@ const ocekivano: Record<string, string> = {
   // IJE, slogotvorno R, samoglasnici jedan do drugog, LJ/NJ
   rijeka: "rije-ka", krtica: "kr-ti-ca", crkva: "cr-kva", avion: "a-vi-on", konj: "konj", ljuljačka: "lju-ljač-ka", pjevanje: "pje-va-nje",
   // prefiksi
-  // skupina kojom ne počinje riječ se dijeli (ČN, TN, DNJ, ĆNJ, HNJ, BN)
-  ručnik: "ruč-nik", liječnik: "liječ-nik", hladnjak: "hlad-njak", šetnja: "šet-nja", hobotnica: "ho-bot-ni-ca",
-  svijećnjak: "svijeć-njak", orahnjača: "o-rah-nja-ča", "čarobni štapić": "ča-rob-ni-šta-pić", dno: "dno",
+  // šumnik + zvonačnik po izgovoru, i kad njime ne počinje riječ (Anita, 2. 12. 2026.)
+  brašno: "bra-šno", hladnjak: "hla-dnjak", ručnik: "ru-čnik", šetnja: "še-tnja", višnja: "vi-šnja",
   izlet: "iz-let", odmor: "od-mor", oblak: "o-blak", nadimak: "na-di-mak",
 };
 
@@ -30,4 +29,11 @@ test("slogovi: pravila rastavljanja (otvoreni i zatvoreni slog)", () => {
 test("slogovi: broj se slaže s brojSlogova, izraz po riječima", () => {
   for (const r of Object.keys(ocekivano)) assert.equal(slogovi(r).length, brojSlogova(r), r);
   assert.deepEqual(slogovi("luk-strijela"), ["LUK", "STRIJE", "LA"]);
+});
+
+test("slogovi: jasna granica prvog sloga (za Isti prvi slog)", () => {
+  for (const r of ["mama", "avion", "rijeka", "lampa", "sunce", "torba", "majmun", "podmornica", "izlet", "lav", "krtica", "morski"])
+    assert.equal(jasanPrviSlog(r), true, r);
+  for (const r of ["brašno", "hladnjak", "ručnik", "mačka", "poštar", "igra", "pismo", "ovca", "kruška"])
+    assert.equal(jasanPrviSlog(r), false, r);
 });

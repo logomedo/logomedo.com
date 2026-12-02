@@ -500,6 +500,12 @@ Nakon isprobavanja odnosa logopedica je javila dvije greške. Ništa još nije p
    (POD-MOR-NI-CA). IJE je jedan slog (ZVIJEZ-DA). Na katalogu (669 riječi) se prvi slog promijenio
    kod 100 riječi; u zadacima 103, 104, 112 i 135 („Isti prvi slog”) neki parovi po novom nisu par
    (npr. POŠ-TAR / POS-TE-LJA), editor ih označi, a podatke nismo dirali.
+   **Dopuna 2. 12. 2026. (Anita):** šumnik + zvonačnik ostaje po izgovoru i kad njime ne počinje
+   riječ (BRA-ŠNO, HLA-DNJAK, RU-ČNIK; broj slogova je isti). „Isti prvi slog” uzima samo riječi s
+   jasnom granicom prvog sloga (`jasanPrviSlog()`): jednosložne, nula ili jedan suglasnik (MA-MA),
+   skupina od zvonačnika osim V (LAM-PA, SUN-CE, MAJ-MUN) ili prefiks (POD-MOR-NI-CA). Dvojbene
+   (MAČKA, POŠTAR, IGRA, BRAŠNO, OVCA) nemaju ključ: editor piše „slog nije jasan”. Na katalogu ispada
+   127 od 669 riječi, ostaje 85 prvih slogova s parom. Spremljene zadatke nismo dirali.
 
 Usput otvoreno: `zavrsni_glas` nema podpodručje (dodavanje je insert u produkcijski D1, pitati);
 odnosi po značenju (tko što jede, suprotnosti) trebaju tablicu parova riječi.

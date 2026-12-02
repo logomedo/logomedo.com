@@ -10,7 +10,7 @@
 
 import { fonemi } from "../fonemi.ts";
 import { jezgre } from "./rima.ts";
-import { slogovi } from "./slogovi.ts";
+import { jasanPrviSlog, slogovi } from "./slogovi.ts";
 
 export type Odnos = "rima" | "pocetni_glas" | "pocetni_slog" | "zavrsni_glas" | "ista_rijec" | "glas_slika";
 export const ODNOSI_POPIS: Odnos[] = ["rima", "pocetni_glas", "pocetni_slog", "zavrsni_glas", "ista_rijec", "glas_slika"];
@@ -31,11 +31,12 @@ const jedna = (s: string) => (/[\s-]/.test(s.trim()) ? null : VELIKO(s).replace(
 /**
  * Prvi slog po pravilima rastavljanja (slogovi.ts): jednosložna riječ je cijela (LAV), slog može biti
  * zatvoren (MAČ-KA, MAJ-MUN, POŠ-TAR) ili otvoren (MA-MA, KO-ZA, RIJE-KA, I-GRA). Tako MAMA i MACA
- * dijele MA-, a MAČKA i MAJMUN ne.
+ * dijele MA-, a MAČKA i MAJMUN ne. Riječ s dvojbenom granicom (BRA-ŠNO / BRAŠ-NO, MAČ-KA / MA-ČKA)
+ * nema prvi slog za zadatak: ne ide u „Isti prvi slog” (Anita, 2. 12. 2026.).
  */
 export function prviSlog(rijec: string): string | null {
   const s = jedna(rijec);
-  if (!s || !jezgre(s).length) return null;
+  if (!s || !jezgre(s).length || !jasanPrviSlog(s)) return null;
   return slogovi(s)[0];
 }
 
@@ -61,7 +62,7 @@ export const uOdnosu = (odnos: Odnos, a: RijecOdnosa, b: RijecOdnosa) => {
 export function oznakaKljuca(odnos: Odnos, r: RijecOdnosa): string {
   if (odnos === "ista_rijec") return "";
   const k = kljuc(odnos, r)?.toLocaleLowerCase("hr");
-  if (!k) return odnos === "rima" ? "bez rime" : "izraz";
+  if (!k) return odnos === "rima" ? "bez rime" : odnos === "pocetni_slog" && jedna(r.rijec) ? "slog nije jasan" : "izraz";
   return odnos === "rima" || odnos === "zavrsni_glas" ? `-${k}` : `${k}-`;
 }
 

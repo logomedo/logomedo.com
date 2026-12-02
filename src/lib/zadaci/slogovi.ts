@@ -4,23 +4,20 @@
 // LJ, NJ i DŽ su jedan glas i nikad se ne dijele. Suglasnici između dviju jezgri:
 // - nijedan: granica između samoglasnika (A-VI-ON)
 // - jedan: ide u sljedeći slog, prethodni ostaje otvoren (MA-MA, RU-KA, LO-PA-TA)
-// - dva suglasnika kojima može početi hrvatska riječ (GR-ad, SL-on, DN-o, KR-ava...): oba u sljedeći
-//   (I-GRA, VE-SLO, PI-SMO); ostale (ČN, TN, DNJ, ŠNJ, BN...) se dijele (RUČ-NIK, HLAD-NJAK, ŠET-NJA)
+// - šumnik + zvonačnik (GR, SL, SM, KR, TV, BR, PL...): oba u sljedeći (I-GRA, VE-SLO, PI-SMO)
 // - ostale skupine: prvi suglasnik zatvara prethodni slog, ostali idu u sljedeći
 //   (POŠ-TAR, MAČ-KA, MAJ-MUN, SUN-CE, MOR-SKI, TOR-BA, PRI-JA-TELJ-STVO, NAJ-LJEP-ŠI)
 // - iza prefiksa (POD-, NAD-, OD-, IZ-, RAZ-, BEZ-, PRED-) granica je na prefiksu (POD-MOR-NI-CA)
 // Pravila: nastava.hr/slogovi i hrvatski pravopis; zatvoreni slog (koji završava suglasnikom)
 // je u hrvatskom običan, pa prvi slog nije uvijek otvoren (logopedica, 17. 11. 2026.).
+// Šumnik + zvonačnik ide u sljedeći slog i kad njime ne počinje riječ (BRA-ŠNO, HLA-DNJAK, RU-ČNIK):
+// tako je po izgovoru, Aniti prirodnije, a broj slogova je isti (2. 12. 2026.).
 //
 // Čisti TS bez ovisnosti: Worker, editor i testovi.
 
 const SAMOGLASNICI = new Set(["A", "E", "I", "O", "U"]);
-/** Dvoglasovne skupine šumnik + zvonačnik kojima počinje hrvatska riječ (BLato, ČLan, DNo, KNJiga, ZMaj...). */
-const POCECI = new Set([
-  "BL", "BR", "CR", "CV", "ČL", "ČV", "DL", "DN", "DR", "DV", "FL", "FR", "GL", "GN", "GR", "HL", "HR", "HV",
-  "KL", "KN", "KNJ", "KR", "KV", "PL", "PLJ", "PR", "SL", "SLJ", "SM", "SN", "SR", "SV", "ŠL", "ŠLJ", "ŠM", "ŠV",
-  "TL", "TR", "TV", "ZL", "ZM", "ZN", "ZR", "ZV", "ŽL", "ŽM", "ŽV",
-]);
+/** Zvonačnici (sonanti); ostali suglasnici su šumnici. */
+const ZVONACNICI = new Set(["J", "L", "LJ", "M", "N", "NJ", "R", "V"]);
 const PREFIKSI = ["PRED", "BEZ", "RAZ", "NAD", "POD", "OD", "IZ"];
 
 /** Glasovi riječi: LJ, NJ i DŽ kao jedan. */
@@ -42,7 +39,7 @@ function jezgreGlasova(g: string[]): number[] {
 /** Koliko suglasnika skupine (između dviju jezgri) ostaje u prethodnom slogu. */
 function uPrethodnom(skupina: string[]): number {
   if (skupina.length <= 1) return 0;
-  if (skupina.length === 2 && POCECI.has(skupina.join(""))) return 0;
+  if (skupina.length === 2 && !ZVONACNICI.has(skupina[0]) && ZVONACNICI.has(skupina[1]) && skupina[1] !== "J") return 0;
   return 1;
 }
 
@@ -74,4 +71,21 @@ function slogoviRijeci(s: string): string[] {
   }
   out.push(g.slice(pocetak).join(""));
   return out;
+}
+
+/**
+ * Je li granica prvog sloga jasna, tj. bez dvojbe među pravilima (za „Isti prvi slog”, Anita 2. 12. 2026.).
+ * Jasna: jednosložna riječ, nula ili jedan suglasnik između prvih dviju jezgri (MA-MA, A-VI-ON, RIJE-KA),
+ * skupina koja počinje zvonačnikom osim V (LAM-PA, SUN-CE, TOR-BA, MAJ-MUN) ili granica na prefiksu (POD-MOR-NI-CA).
+ * Dvojbena (BRA-ŠNO / BRAŠ-NO, MAČ-KA / MA-ČKA, I-GRA / IG-RA, OV-CA / O-VCA) ne ide u taj zadatak.
+ */
+export function jasanPrviSlog(rijec: string): boolean {
+  const s = rijec.toLocaleUpperCase("hr").replace(/[^A-ZČĆĐŠŽ]/g, "");
+  const g = glasovi(s), j = jezgreGlasova(g);
+  if (j.length <= 1) return true;
+  const skupina = g.slice(j[0] + 1, j[1]);
+  if (skupina.length <= 1) return true;
+  const pr = prefiks(g);
+  if (pr > j[0] && pr < j[1]) return true;
+  return skupina[0] !== "V" && ZVONACNICI.has(skupina[0]);
 }
