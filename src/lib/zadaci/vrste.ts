@@ -786,6 +786,8 @@ export interface Postavke {
   stavki: number; maxSlogova?: number; samoSaSlikom?: boolean; nacin?: string; cilj?: (r: RijecZadatka) => boolean; slova?: string[];
   /** Uparivanje, povezivanje, uljez po glasovima: jedan uvjet po odabranom glasu; redovi idu redom po glasovima (`poCiljevima`). */
   ciljevi?: ((r: RijecZadatka) => boolean)[];
+  /** Znakovi iz kataloga (generator ih inače ne dobiva, `zaGenerator`): slova za povezivanje „Prvi glas i slika”. */
+  znakovi?: RijecZadatka[];
 }
 /** Povezivanje po glasovima: do 8 parova (koliko editor dopušta), inače generator slaže do 6. */
 export const MAX_PAROVA = 8;
@@ -883,6 +885,7 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
     });
     return { odnos, stavke };
   }
+  if (v === "povezivanje" && odnos === "glas_slika") return slozGlasSliku(dobre.filter((r) => r.slika), p, n, rnd);
   if (v === "povezivanje") {
     let skup = izbor(2, n);
     // Po glasovima: ako su svi parovi iz iste skupine (samo C, prvi glas), svaka lijeva ide uz svaku desnu i
@@ -904,6 +907,29 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
     return { slike: slike.map((r) => r.id), uljez: slike.indexOf(uljez) };
   });
   return { odnos, stavke };
+}
+
+/**
+ * Povezivanje „Prvi glas i slika”: lijevo veliko slovo iz kataloga znakova, desno slika koja počinje tim glasom
+ * (LJULJAČKA uz LJ, ne uz L). Svaki par ima drugo slovo, inače bi dijete moglo povezati bilo kako. Po glasovima
+ * prvo po jedan par za svaki odabrani glas (koji ima sliku), ostatak nasumična druga slova.
+ */
+function slozGlasSliku(rijeci: RijecZadatka[], p: Postavke, n: number, rnd: () => number): Povezivanje {
+  const slova = new Map((p.znakovi ?? []).filter((z) => z.znak && z.rijec === z.rijec.toLocaleUpperCase("hr") && z.rijec !== z.rijec.toLocaleLowerCase("hr")).map((z) => [z.rijec, z]));
+  const skupine = new Map<string, RijecZadatka[]>();
+  for (const r of rijeci) { const k = kljuc("glas_slika", r); if (k && slova.has(k)) skupine.set(k, [...(skupine.get(k) ?? []), r]); }
+  const grupe = promijesaj([...skupine.entries()], rnd).map(([k, g]) => [k, promijesaj(g, rnd)] as const);
+  const uzeto = new Map<string, RijecZadatka>();
+  for (const c of p.ciljevi ?? []) {
+    if (uzeto.size >= n) break;
+    const gr = grupe.find(([k, g]) => !uzeto.has(k) && g.some(c));
+    if (gr) uzeto.set(gr[0], gr[1].find(c)!);
+  }
+  for (const [k, g] of grupe) { if (uzeto.size >= n) break; if (!uzeto.has(k)) uzeto.set(k, g[0]); }
+  const parovi = [...uzeto].map(([k, r]) => ({ lijevo: slova.get(k)!.id as Id, desno: r.id as Id }));
+  let red = promijesaj(parovi.map((_, i) => i), rnd);
+  if (red.length > 1 && red.every((x, i) => x === i)) red = [...red.slice(1), red[0]];
+  return parovi.length ? { odnos: "glas_slika", parovi, desno_redoslijed: red } : { ...(prazno("povezivanje") as Povezivanje), odnos: "glas_slika" };
 }
 
 /**

@@ -30,7 +30,7 @@ const gumbi: Record<Vrsta, { tekst: string; nacin?: string }[]> = {
 };
 const podrucjeVrste = (kod: Vrsta) => listovi.find((p) => p.slug === zadano[kod]);
 // Odnos ima svoje podpodručje (rima u „Prepoznavanje rime”, prvi glas u „Prvi glas u riječi”…); bez para ostaje prazno.
-const podrucjeOdnosa: Record<Odnos, string | null> = { rima: "rima", pocetni_glas: "prvi-glas", pocetni_slog: "slogovi", zavrsni_glas: null, ista_rijec: null };
+const podrucjeOdnosa: Record<Odnos, string | null> = { rima: "rima", pocetni_glas: "prvi-glas", pocetni_slog: "slogovi", zavrsni_glas: null, ista_rijec: null, glas_slika: "prvi-glas" };
 const idPodrucjaOdnosa = (o: string) => String(listovi.find((p) => p.slug === podrucjeOdnosa[o as Odnos])?.id ?? "");
 // Jedna mreža, redom podpodručja (bez naslova po glavnim područjima); vrste bez podpodručja na kraju.
 const poRedu = [...listovi.flatMap((l) => vrste.filter(([kod]) => podrucjeVrste(kod)?.id === l.id)), ...vrste.filter(([kod]) => !podrucjeVrste(kod))];
@@ -106,7 +106,7 @@ const shema: Record<Vrsta, string> = {
       <p class="objasnjenje" data-za="pozicija_glasa">Jedan glas: slike su podjednako s glasom na početku, u sredini i na kraju riječi.</p>
       <div class="glas">
         <label class="pozicija" data-za="odabir povezivanje uljez">Odnos
-          <select name="nacin" data-odnos>{ODNOSI_POPIS.map((o) => <option value={o} data-podrucje={idPodrucjaOdnosa(o)} data-bez-uljeza={o === "ista_rijec" ? "" : undefined}>{ODNOSI[o].naziv}</option>)}</select>
+          <select name="nacin" data-odnos>{ODNOSI_POPIS.map((o) => <option value={o} data-podrucje={idPodrucjaOdnosa(o)} data-bez-uljeza={o === "ista_rijec" ? "" : undefined} data-samo-povezivanje={o === "glas_slika" ? "" : undefined}>{ODNOSI[o].naziv}</option>)}</select>
         </label>
         <fieldset>
           <legend><span data-za="listic slogovi odabir povezivanje uljez">Riječ ima glas <span class="blijedo">(jedan ili više; bez odabira iz cijelog kataloga)</span></span><span data-za="prvi_glas">Glasovi na kolu</span><span data-za="koje_slovo">Glasovi koje dijete razlikuje</span><span data-za="pozicija_glasa">Glas <span class="blijedo">(jedan)</span></span></legend>
@@ -238,10 +238,11 @@ const shema: Record<Vrsta, string> = {
         const skupina = ODNOSI[odnos].skupina, treba = vrsta === "uljez" ? "3 riječi" : "2 riječi";
         const bezGlasa = prazni.map((id) => oznake[g.findIndex((x) => Number(x.value) === id)]);
         moze = redova > 0;
-        tekst = !redova ? `${sto}: nema nijedne skupine ${skupina} od ${treba} s tim glasom.`
+        const nema = odnos === "glas_slika" ? "nema slike koja počinje tim glasom" : `nema skupine ${skupina} od ${treba}`;
+        tekst = !redova ? `${sto}: ${odnos === "glas_slika" ? "nema nijedne slike koja počinje tim glasom" : `nema nijedne skupine ${skupina} od ${treba} s tim glasom`}.`
           : !g.length ? `${sto}: ${mnozina(redova, jedan, dva, pet)}${mogucih > redova ? ` od ${mogucih} mogućih` : ""}.`
           : `${sto}: ${mnozina(redova, jedan, dva, pet)}` + (g.length > 1 && !prazni.length ? (redova === g.length ? ", po jedan za svaki glas" : ", redom po glasovima") : "") + "."
-            + (bezGlasa.length ? ` Za ${bezGlasa.join(", ")} nema skupine ${skupina} od ${treba}.` : "")
+            + (bezGlasa.length ? ` Za ${bezGlasa.join(", ")} ${nema}.` : "")
             + (vrsta === "povezivanje" && g.length > 8 ? " Najviše 8 parova." : "");
       }
       ishod.textContent = tekst;
@@ -254,6 +255,8 @@ const shema: Record<Vrsta, string> = {
       forma.querySelector("h2")!.textContent = b.dataset.naslov ?? "Po glasovima";
       // „Riječ i slika” nema uljeza.
       forma.querySelectorAll<HTMLOptionElement>("option[data-bez-uljeza]").forEach((o) => { o.hidden = o.disabled = vrsta === "uljez"; });
+      forma.querySelectorAll<HTMLOptionElement>("option[data-samo-povezivanje]").forEach((o) => { o.hidden = o.disabled = vrsta !== "povezivanje"; });
+      { const sel = forma.querySelector("select[data-odnos]") as unknown as HTMLSelectElement; if (sel.selectedOptions[0]?.disabled) sel.value = "rima"; }
       // Broj redova (parova, slika) preuzme s kartice predloška, s njezinim granicama.
       const sKartice = b.form?.querySelector<HTMLInputElement>("input[name=stavki]"), broj = polje("stavki") as HTMLInputElement;
       if (sKartice) {
@@ -279,7 +282,7 @@ const shema: Record<Vrsta, string> = {
     dijalog.addEventListener("click", (e) => { if (e.target === dijalog) dijalog.close(); });
     // Odnos određuje gdje glas ima smisla: prvi glas i slog na početku, zadnji glas na kraju, rima bilo gdje.
     // Ide prije osvježavanja forme (događaj s izbornika stigne do forme poslije).
-    const POZICIJA_ODNOSA: Record<Odnos, string> = { rima: "", pocetni_glas: "inicijalna", pocetni_slog: "inicijalna", zavrsni_glas: "finalna", ista_rijec: "" };
+    const POZICIJA_ODNOSA: Record<Odnos, string> = { rima: "", pocetni_glas: "inicijalna", pocetni_slog: "inicijalna", zavrsni_glas: "finalna", ista_rijec: "", glas_slika: "inicijalna" };
     function pozicijaOdnosa() {
       const o = (forma!.querySelector("select[data-odnos]") as unknown as HTMLSelectElement).value as Odnos;
       poz.value = POZICIJA_ODNOSA[o] ?? "";

@@ -109,6 +109,15 @@ export const ciljeviGlasova = (f: FiltarListica) =>
  */
 export function rasporedOdnosa(vrsta: VrstaOdnosa, rijeci: RijecGlasova[], f: FiltarListica, odnos: Odnos, zeljeno = 4): { redova: number; mogucih: number; prazni: number[] } {
   const K = (r: RijecGlasova) => kljuc(odnos, r);
+  if (odnos === "glas_slika") {
+    // Prvi glas i slika: jedan par po slovu (slozGlasSliku u vrste.ts), pa je moguće onoliko parova koliko ima prvih glasova.
+    const glasovi = new Map<string, RijecGlasova[]>();
+    for (const r of rijeci) if (K(r) && brojSlogova(r.rijec) <= RIMA_MAX_SLOGOVA && odgovara(r, { glasovi: [], pozicija: "", bez: f.bez })) glasovi.set(K(r)!, [...(glasovi.get(K(r)!) ?? []), r]);
+    const n = redovaZaGlasove(vrsta, f.glasovi.length, zeljeno), C = ciljeviGlasova(f);
+    const prazni = f.glasovi.filter((_, i) => ![...glasovi.values()].some((g) => g.some(C[i])));
+    const redova = Math.min(n, glasovi.size);
+    return { redova, mogucih: redova, prazni };
+  }
   const skupine = new Map<string, RijecGlasova[]>();
   // Riječ i slika: svaka riječ je sama svoj par (napisana i slika).
   const par = odnos === "ista_rijec";

@@ -706,9 +706,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
       // Po glasovima zadatka: bez isključenih glasova, red po red redom po odabranim glasovima.
       const ciljevi = ciljeviGlasova(pg).map((c) => (r: RijecZadatka) => c(sGlasovima(r)));
       const izvor = zaGenerator(p.rijeci).filter((r) => odgovara(sGlasovima(r), { glasovi: [], pozicija: "", bez: pg.bez }));
-      sadrzaj = slozi(vrsta, izvor, { ...postavke, stavki, nacin: odnosOd(prije), ciljevi: ciljevi.length ? ciljevi : undefined });
+      sadrzaj = slozi(vrsta, izvor, { ...postavke, stavki, nacin: odnosOd(prije), ciljevi: ciljevi.length ? ciljevi : undefined, znakovi: p.rijeci.filter((r) => r.znak) });
       (sadrzaj as Odabir).po_glasovima = pg;
-    } else sadrzaj = slozi(vrsta, zaGenerator(p.rijeci), { ...postavke, stavki, nacin: VRSTE[vrsta].odnos ? odnosOd(prije) : undefined });
+    } else sadrzaj = slozi(vrsta, zaGenerator(p.rijeci), { ...postavke, stavki, nacin: VRSTE[vrsta].odnos ? odnosOd(prije) : undefined, znakovi: p.rijeci.filter((r) => r.znak) });
     // Napisani stupci (zadane, desni stupac…) ostaju napisani i u novom prijedlogu.
     for (const u of ulogeNapisano(vrsta, sadrzaj)) if (napisane.includes(u.kljuc)) postaviUlogu(u, true, jeZnakId);
     // Prvi glas zadržava odabir slova na kolu; slova krugova biraju se samo s kola.

@@ -12,10 +12,14 @@ import { fonemi } from "../fonemi.ts";
 import { jezgre } from "./rima.ts";
 import { slogovi } from "./slogovi.ts";
 
-export type Odnos = "rima" | "pocetni_glas" | "pocetni_slog" | "zavrsni_glas" | "ista_rijec";
-export const ODNOSI_POPIS: Odnos[] = ["rima", "pocetni_glas", "pocetni_slog", "zavrsni_glas", "ista_rijec"];
-/** Odnosi za vrstu: „Riječ i slika” nema uljeza (tri iste riječi nisu zadatak). */
-export const odnosiZa = (v: "odabir" | "povezivanje" | "uljez"): Odnos[] => ODNOSI_POPIS.filter((o) => o !== "ista_rijec" || v !== "uljez");
+export type Odnos = "rima" | "pocetni_glas" | "pocetni_slog" | "zavrsni_glas" | "ista_rijec" | "glas_slika";
+export const ODNOSI_POPIS: Odnos[] = ["rima", "pocetni_glas", "pocetni_slog", "zavrsni_glas", "ista_rijec", "glas_slika"];
+/**
+ * Odnosi za vrstu: „Riječ i slika” nema uljeza (tri iste riječi nisu zadatak). „Prvi glas i slika” (`glas_slika`,
+ * 2. 12. 2026., Anita) je samo povezivanje: lijevo slovo (znak iz kataloga), desno slika koja počinje tim glasom.
+ */
+export const odnosiZa = (v: "odabir" | "povezivanje" | "uljez"): Odnos[] =>
+  ODNOSI_POPIS.filter((o) => (o !== "ista_rijec" || v !== "uljez") && (o !== "glas_slika" || v === "povezivanje"));
 export const jeOdnos = (x: unknown): x is Odnos => typeof x === "string" && (ODNOSI_POPIS as string[]).includes(x);
 
 /** Riječ za odnos: `rijec` je zapis, `rima` ključ rime (ručni ili izveden). */
@@ -40,7 +44,7 @@ export function prviSlog(rijec: string): string | null {
 export function kljuc(odnos: Odnos, r: RijecOdnosa): string | null {
   switch (odnos) {
     case "rima": return r.rima || null;
-    case "pocetni_glas": { const s = jedna(r.rijec); return s ? fonemi(s)[0] ?? null : null; }
+    case "pocetni_glas": case "glas_slika": { const s = jedna(r.rijec); return s ? fonemi(s)[0] ?? null : null; }
     case "zavrsni_glas": { const s = jedna(r.rijec); return s ? fonemi(s).at(-1) ?? null : null; }
     case "pocetni_slog": return prviSlog(r.rijec);
     case "ista_rijec": return VELIKO(r.rijec.trim()) || null;
@@ -112,6 +116,14 @@ export const ODNOSI: Record<Odnos, {
     daOstale: "je ista riječ kao ostale", neSve: "nisu sve ista riječ",
     uputa: { odabir: "Pročitaj riječ. Zaokruži sliku koja to prikazuje.", povezivanje: "Pročitaj riječi i poveži svaku s njezinom slikom.", uljez: "Pročitaj riječi. Koja ne pripada? Prekriži je." },
     oznakaTocno: "ista riječ", filtarDa: (x) => `Riječ ${x}`, filtarNe: (x) => `Nije ${x}`,
+  },
+  // Slovo i slika: ključ slova je samo slovo (LJ je jedan glas), ključ riječi njezin prvi glas.
+  glas_slika: {
+    naziv: "Prvi glas i slika", skupina: "slova sa slikom", mnozina: "idu zajedno (slovo i slika koja počinje tim glasom)",
+    da: (x, y) => `${x} počinje istim glasom kao ${y}`, ne: (x, y) => `${x} ne počinje istim glasom kao ${y}`,
+    daOstale: "počinje istim glasom kao ostale", neSve: "ne počinju sve istim glasom",
+    uputa: { odabir: "Koja slika počinje ovim glasom? Zaokruži je.", povezivanje: "Poveži slovo sa slikom koja počinje tim glasom.", uljez: "Koja slika ne počinje ovim glasom? Prekriži je." },
+    oznakaTocno: "prvi glas", filtarDa: (x) => `Počinje kao ${x}`, filtarNe: (x) => `Ne počinje kao ${x}`,
   },
 };
 

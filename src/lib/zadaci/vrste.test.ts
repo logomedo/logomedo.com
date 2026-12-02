@@ -408,3 +408,26 @@ test("koje slovo po glasovima: svaki glas jedna stavka, ostali su mu ometači; p
   const pg = { glasovi: [1, 2], oznake: ["S", "Š"], pozicija: "", bez: [] };
   assert.deepEqual((normaliziraj("koje_slovo", { ...k, po_glasovima: pg }) as KojeSlovo).po_glasovima, pg);
 });
+
+test("povezivanje „Prvi glas i slika”: lijevo slova, desno slike s tim prvim glasom, svako slovo jednom", () => {
+  const r = (id: number, rijec: string, znak = false): RijecZadatka => ({ id, rijec, rima: null, slogova: 2, slika: znak ? null : `${id}.png`, ...(znak ? { znak: true } : {}) });
+  const rijeci = [r(1, "Mama"), r(2, "Miš"), r(3, "Sova"), r(4, "Ljuljačka"), r(5, "Lav"), r(6, "Cipela"), r(7, "Kuća")];
+  const znakovi = [r(101, "M", true), r(102, "S", true), r(103, "LJ", true), r(104, "L", true), r(105, "C", true), r(106, "m", true)];
+  const ime = new Map([...rijeci, ...znakovi].map((x) => [x.id, x.rijec]));
+  const s = slozi("povezivanje", rijeci, { stavki: 4, nacin: "glas_slika", znakovi }) as Povezivanje;
+  assert.equal(s.odnos, "glas_slika");
+  assert.equal(s.parovi.length, 4);
+  const slova = s.parovi.map((p) => ime.get(p.lijevo!)!);
+  assert.equal(new Set(slova).size, 4);
+  for (const p of s.parovi) {
+    const sl = ime.get(p.lijevo!)!, rij = ime.get(p.desno!)!;
+    assert.ok(sl === sl.toLocaleUpperCase("hr"), "samo velika slova");
+    assert.equal(prviGlas(rij), sl);
+  }
+  // KUĆA nema slova K u katalogu znakova, pa ne ulazi.
+  assert.ok(!s.parovi.some((p) => p.desno === 7));
+  assert.deepEqual(provjeri("povezivanje", s, new Map([...rijeci, ...znakovi].map((x) => [x.id, x]))).filter((u) => u.gdje.startsWith("Par")), []);
+  // Po glasovima: odabrani glas S ima svoj par.
+  const sS = slozi("povezivanje", rijeci, { stavki: 4, nacin: "glas_slika", znakovi, ciljevi: [(x) => x.rijec.startsWith("S")] }) as Povezivanje;
+  assert.ok(sS.parovi.some((p) => p.desno === 3 && p.lijevo === 102));
+});

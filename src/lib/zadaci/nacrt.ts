@@ -29,7 +29,9 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
   const poGlasovima = f.get("po_glasovima") === "1" && jePoGlasovima(vrsta) && pozicija in POZICIJE_LISTICA && await logopedskiMod(email);
   const nacin = String(f.get("nacin") ?? "");
   // Broj redova (parova, slika, krugova) s kartice predloška ili iz dijaloga; bez njega zadano vrste.
-  const zadano = { stavki: brojStavki(vrsta, f.get("stavki")), maxSlogova: RIMA_MAX_SLOGOVA, nacin };
+  // „Prvi glas i slika”: generator treba slova iz kataloga znakova (inače ih ne dobiva).
+  const znakovi = nacin === "glas_slika" ? (await sveRijeci()).filter((r) => r.znak) : undefined;
+  const zadano = { stavki: brojStavki(vrsta, f.get("stavki")), maxSlogova: RIMA_MAX_SLOGOVA, nacin, znakovi };
   const prazno = () => "prazno" as const;
   if (poGlasovima) {
     const k = await zaListic();

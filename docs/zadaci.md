@@ -249,6 +249,13 @@ a ista slika dvaput nije. Generator uzima samo riječi sa slikom; odabir ovog od
 desni stupac i ostavi slike ponuđenima / lijevo. Uljez ga nema (`odnosiZa`). U predlošcima je gumb „Riječ i slika”
 uz ostale odnose, bez vlastitog podpodručja.
 
+**Odnos „Prvi glas i slika”** (`glas_slika`, 2. 12. 2026., Anita): samo povezivanje. Lijevo je veliko slovo iz
+kataloga znakova, desno slika koja počinje tim glasom (LJULJAČKA uz LJ, ne uz L); svaki par ima drugo slovo, pa
+je spajanje jednoznačno. Ključ je prvi glas (kao `pocetni_glas`), a provjera para je postojeća provjera slova i
+slike. Generator (`slozGlasSliku` u `vrste.ts`) dobiva znakove kroz `Postavke.znakovi` (inače ih `zaGenerator`
+izbacuje); po glasovima prvo po jedan par za svaki odabrani glas, ostalo nasumična slova. U predlošcima je gumb
+u podpodručju „Prvi glas u riječi”, u dijalogu „Po glasovima…” samo za povezivanje.
+
 ### `odabir`: zadana slika, odaberi onu koja ide uz nju
 
 Gore jedna slika, ispod tri; jedna je u odnosu sa zadanom (rimuje se, isti prvi glas…).
