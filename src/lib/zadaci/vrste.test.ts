@@ -431,3 +431,30 @@ test("povezivanje „Prvi glas i slika”: lijevo slova, desno slike s tim prvim
   const sS = slozi("povezivanje", rijeci, { stavki: 4, nacin: "glas_slika", znakovi, ciljevi: [(x) => x.rijec.startsWith("S")] }) as Povezivanje;
   assert.ok(sS.parovi.some((p) => p.desno === 3 && p.lijevo === 102));
 });
+
+test("uparivanje i uljez „Prvi glas i slika”: slovo pa slike, provjera po prvom glasu", () => {
+  const r = (id: number, rijec: string, znak = false): RijecZadatka => ({ id, rijec, rima: null, slogova: 2, slika: znak ? null : `${id}.png`, ...(znak ? { znak: true } : {}) });
+  const rijeci = [r(1, "Mama"), r(2, "Miš"), r(3, "Sova"), r(4, "Sok"), r(5, "Lav"), r(6, "Lopta"), r(7, "Kuća")];
+  const znakovi = [r(101, "M", true), r(102, "S", true), r(104, "L", true)];
+  const sve = [...rijeci, ...znakovi], R = new Map(sve.map((x) => [x.id, x]));
+  const ime = (id: number | null) => R.get(id!)!.rijec;
+  const o = slozi("odabir", rijeci, { stavki: 3, nacin: "glas_slika", znakovi }) as Odabir;
+  assert.equal(o.stavke.length, 3);
+  for (const x of o.stavke) {
+    const sl = ime(x.zadana);
+    assert.equal(prviGlas(ime(x.ponudeno[x.tocno])), sl);
+    x.ponudeno.forEach((p, j) => { if (j !== x.tocno) assert.notEqual(prviGlas(ime(p)), sl); });
+  }
+  assert.deepEqual(provjeri("odabir", o, R).filter((u) => u.gdje.startsWith("Red")), []);
+  const u = slozi("uljez", rijeci, { stavki: 3, nacin: "glas_slika", znakovi }) as Uljez;
+  assert.equal(u.stavke.length, 3);
+  for (const x of u.stavke) {
+    assert.ok(R.get(x.slike[0]!)!.znak);
+    assert.notEqual(x.uljez, 0);
+    assert.notEqual(prviGlas(ime(x.slike[x.uljez])), ime(x.slike[0]));
+  }
+  assert.deepEqual(provjeri("uljez", u, R).filter((v) => v.gdje.startsWith("Red")), []);
+  // Krivi uljez: provjera javlja.
+  const krivo = structuredClone(u); krivo.stavke[0].uljez = krivo.stavke[0].uljez === 1 ? 2 : 1;
+  assert.ok(provjeri("uljez", krivo, R).some((v) => v.gdje === "Red 1"));
+});

@@ -218,8 +218,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   function ekranUljez(e: Extract<Ekran, { vrsta: "uljez" }>) {
     const tekst = uputaZa(e.uputa, null);
     const q = pitanje(tekst);
+    // Slovo u redu („Prvi glas i slika”) samo pokazuje glas: ne može se izbaciti.
     const red = h("div", { class: "red cetiri" }, ...e.stavka.slike.map((id, j) =>
-      kartica(id, (k) => {
+      id !== null && rijeci.get(id)?.znak ? kartica(id, undefined, "slovo-reda") : kartica(id, (k) => {
         if (j !== e.stavka.uljez) { tresi(k); return; }
         k.classList.add("uljez");
         red.querySelectorAll(".kartica").forEach((x, i) => { if (i !== j) x.classList.add("tocno"); });

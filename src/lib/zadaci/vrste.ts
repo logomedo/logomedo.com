@@ -660,6 +660,13 @@ export function provjeri(v: Vrsta, s: Sadrzaj, rijeci: Map<number, RijecZadatka>
     (s as Odabir).stavke.forEach((x, i) => {
       const g = `Red ${i + 1}`;
       if (x.zadana === null || x.ponudeno.some((p) => p === null)) { u.push({ gdje: g, poruka: "Nisu popunjene sve slike." }); return; }
+      // Slovo i slike („Prvi glas i slika”): točna počinje glasom slova, ostale ne.
+      if (R(x.zadana)?.znak && !imaZnak(x.ponudeno)) {
+        const sl = R(x.zadana)!.rijec.toLocaleUpperCase("hr");
+        if (R(x.ponudeno[x.tocno]) && prviGlas(R(x.ponudeno[x.tocno])!.rijec) !== sl) u.push({ gdje: g, poruka: `Točan odgovor: ${ime(x.ponudeno[x.tocno])} ne počinje glasom ${sl}.` });
+        x.ponudeno.forEach((p, j) => { if (j !== x.tocno && R(p) && prviGlas(R(p)!.rijec) === sl) u.push({ gdje: g, poruka: `I ${ime(p)} počinje glasom ${sl}: dva točna odgovora.` }); });
+        return;
+      }
       if (imaZnak([x.zadana, ...x.ponudeno])) return;
       if (!rim(x.zadana, x.ponudeno[x.tocno])) u.push({ gdje: g, poruka: `Točan odgovor: ${O.ne(ime(x.ponudeno[x.tocno]), ime(x.zadana))}.` });
       x.ponudeno.forEach((p, j) => { if (j !== x.tocno && rim(x.zadana, p)) u.push({ gdje: g, poruka: `I ${O.da(ime(p), ime(x.zadana))}: dva točna odgovora.` }); });
@@ -688,6 +695,19 @@ export function provjeri(v: Vrsta, s: Sadrzaj, rijeci: Map<number, RijecZadatka>
     (s as Uljez).stavke.forEach((x, i) => {
       const g = `Red ${i + 1}`;
       if (x.slike.some((p) => p === null)) { u.push({ gdje: g, poruka: "Nisu popunjene sve slike." }); return; }
+      // Slovo i slike („Prvi glas i slika”): slike koje nisu uljez počinju glasom slova, uljez ne.
+      const zn = x.slike.filter((p) => R(p)?.znak);
+      if (zn.length === 1 && R(x.slike[x.uljez])?.znak) { u.push({ gdje: g, poruka: "Uljez je slovo: uljez treba biti slika." }); return; }
+      if (zn.length === 1) {
+        const sl = R(zn[0])!.rijec.toLocaleUpperCase("hr");
+        x.slike.forEach((p, j) => {
+          if (R(p)?.znak || !R(p)) return;
+          const pocinje = prviGlas(R(p)!.rijec) === sl;
+          if (j === x.uljez && pocinje) u.push({ gdje: g, poruka: `Uljez ${ime(p)} počinje glasom ${sl}.` });
+          if (j !== x.uljez && !pocinje) u.push({ gdje: g, poruka: `${ime(p)} ne počinje glasom ${sl}.` });
+        });
+        return;
+      }
       if (imaZnak(x.slike)) return;
       const ostale = x.slike.filter((_, j) => j !== x.uljez);
       if (!rim(ostale[0], ostale[1]) || !rim(ostale[1], ostale[2])) u.push({ gdje: g, poruka: `Tri slike koje nisu uljez ${O.neSve}.` });
@@ -876,6 +896,7 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
   if (v === "listic") {
     return { kartice: promijesaj(dobre, rnd).slice(0, n).map((r) => ({ rijec_id: r.id, tekst: r.rijec.toLocaleUpperCase("hr") })), raspored: "auto" };
   }
+  if ((v === "odabir" || v === "povezivanje" || v === "uljez") && odnos === "glas_slika") return slozGlasSliku(v, dobre.filter((r) => r.slika), p, n, rnd);
   if (v === "odabir") {
     const stavke = izbor(2, n).map(([rima, g]) => {
       const [zadana, tocan] = g;
@@ -885,7 +906,6 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
     });
     return { odnos, stavke };
   }
-  if (v === "povezivanje" && odnos === "glas_slika") return slozGlasSliku(dobre.filter((r) => r.slika), p, n, rnd);
   if (v === "povezivanje") {
     let skup = izbor(2, n);
     // Po glasovima: ako su svi parovi iz iste skupine (samo C, prvi glas), svaka lijeva ide uz svaku desnu i
@@ -910,26 +930,49 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
 }
 
 /**
- * Povezivanje „Prvi glas i slika”: lijevo veliko slovo iz kataloga znakova, desno slika koja počinje tim glasom
- * (LJULJAČKA uz LJ, ne uz L). Svaki par ima drugo slovo, inače bi dijete moglo povezati bilo kako. Po glasovima
- * prvo po jedan par za svaki odabrani glas (koji ima sliku), ostatak nasumična druga slova.
+ * „Prvi glas i slika” (odnosi.ts, `glas_slika`): slovo iz kataloga znakova (veliko) i slike koje počinju tim glasom
+ * (LJULJAČKA uz LJ, ne uz L). Svaki red (par) ima drugo slovo. Po glasovima prvo po jedan red za svaki odabrani glas
+ * (koji ima dovoljno slika), ostatak nasumična druga slova.
+ * Povezivanje: lijevo slovo, desno slika. Uparivanje: zadano slovo, tri slike, jedna počinje tim glasom.
+ * Uljez: slovo pa tri slike; dvije počinju tim glasom, treća (uljez) ne.
  */
-function slozGlasSliku(rijeci: RijecZadatka[], p: Postavke, n: number, rnd: () => number): Povezivanje {
+function slozGlasSliku(v: "odabir" | "povezivanje" | "uljez", rijeci: RijecZadatka[], p: Postavke, n: number, rnd: () => number): Sadrzaj {
+  const odnos = "glas_slika" as const;
   const slova = new Map((p.znakovi ?? []).filter((z) => z.znak && z.rijec === z.rijec.toLocaleUpperCase("hr") && z.rijec !== z.rijec.toLocaleLowerCase("hr")).map((z) => [z.rijec, z]));
+  const K = (r: RijecZadatka) => kljuc(odnos, r);
   const skupine = new Map<string, RijecZadatka[]>();
-  for (const r of rijeci) { const k = kljuc("glas_slika", r); if (k && slova.has(k)) skupine.set(k, [...(skupine.get(k) ?? []), r]); }
-  const grupe = promijesaj([...skupine.entries()], rnd).map(([k, g]) => [k, promijesaj(g, rnd)] as const);
-  const uzeto = new Map<string, RijecZadatka>();
+  for (const r of rijeci) { const k = K(r); if (k && slova.has(k)) skupine.set(k, [...(skupine.get(k) ?? []), r]); }
+  const treba = v === "uljez" ? 2 : 1;
+  const grupe = promijesaj([...skupine.entries()].filter(([, g]) => g.length >= treba), rnd).map(([k, g]) => [k, promijesaj(g, rnd)] as const);
+  // Odabrana slova: [slovo, slike koje počinju njime], slika s odabranim glasom prva.
+  const uzeto = new Map<string, RijecZadatka[]>();
   for (const c of p.ciljevi ?? []) {
     if (uzeto.size >= n) break;
     const gr = grupe.find(([k, g]) => !uzeto.has(k) && g.some(c));
-    if (gr) uzeto.set(gr[0], gr[1].find(c)!);
+    if (gr) uzeto.set(gr[0], [...gr[1].filter(c), ...gr[1].filter((r) => !c(r))]);
   }
-  for (const [k, g] of grupe) { if (uzeto.size >= n) break; if (!uzeto.has(k)) uzeto.set(k, g[0]); }
-  const parovi = [...uzeto].map(([k, r]) => ({ lijevo: slova.get(k)!.id as Id, desno: r.id as Id }));
-  let red = promijesaj(parovi.map((_, i) => i), rnd);
-  if (red.length > 1 && red.every((x, i) => x === i)) red = [...red.slice(1), red[0]];
-  return parovi.length ? { odnos: "glas_slika", parovi, desno_redoslijed: red } : { ...(prazno("povezivanje") as Povezivanje), odnos: "glas_slika" };
+  for (const [k, g] of grupe) { if (uzeto.size >= n) break; if (!uzeto.has(k)) uzeto.set(k, [...g]); }
+  const redovi = [...uzeto].map(([k, g]) => ({ slovo: slova.get(k)!.id as Id, k, g }));
+  const drugi = (k: string, koliko: number) => promijesaj(rijeci.filter((r) => K(r) && K(r) !== k), rnd).slice(0, koliko);
+  if (v === "povezivanje") {
+    const parovi = redovi.map((x) => ({ lijevo: x.slovo, desno: x.g[0].id as Id }));
+    let red = promijesaj(parovi.map((_, i) => i), rnd);
+    if (red.length > 1 && red.every((x, i) => x === i)) red = [...red.slice(1), red[0]];
+    return parovi.length ? { odnos, parovi, desno_redoslijed: red } : { ...(prazno("povezivanje") as Povezivanje), odnos };
+  }
+  if (v === "odabir") {
+    const stavke = redovi.map((x) => {
+      const ponudeno = promijesaj([x.g[0], ...drugi(x.k, PONUDENIH - 1)], rnd);
+      return { zadana: x.slovo, ponudeno: ponudeno.map((r) => r.id as Id), tocno: ponudeno.indexOf(x.g[0]) };
+    });
+    return stavke.length ? { odnos, stavke } : { ...(prazno("odabir") as Odabir), odnos };
+  }
+  const stavke = redovi.map((x) => {
+    const uljez = drugi(x.k, 1)[0];
+    const tri = promijesaj([x.g[0], x.g[1], uljez], rnd);
+    return { slike: [x.slovo, ...tri.map((r) => r.id as Id)], uljez: 1 + tri.indexOf(uljez) };
+  });
+  return stavke.length ? { odnos, stavke } : { ...(prazno("uljez") as Uljez), odnos };
 }
 
 /**
