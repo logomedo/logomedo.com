@@ -17,6 +17,9 @@ const ocekivano: Record<string, string> = {
   // IJE, slogotvorno R, samoglasnici jedan do drugog, LJ/NJ
   rijeka: "rije-ka", krtica: "kr-ti-ca", crkva: "cr-kva", avion: "a-vi-on", konj: "konj", ljuljačka: "lju-ljač-ka", pjevanje: "pje-va-nje",
   // prefiksi
+  // skupina kojom ne počinje riječ se dijeli (ČN, TN, DNJ, ĆNJ, HNJ, BN)
+  ručnik: "ruč-nik", liječnik: "liječ-nik", hladnjak: "hlad-njak", šetnja: "šet-nja", hobotnica: "ho-bot-ni-ca",
+  svijećnjak: "svijeć-njak", orahnjača: "o-rah-nja-ča", "čarobni štapić": "ča-rob-ni-šta-pić", dno: "dno",
   izlet: "iz-let", odmor: "od-mor", oblak: "o-blak", nadimak: "na-di-mak",
 };
 

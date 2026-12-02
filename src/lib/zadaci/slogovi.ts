@@ -4,7 +4,8 @@
 // LJ, NJ i DŽ su jedan glas i nikad se ne dijele. Suglasnici između dviju jezgri:
 // - nijedan: granica između samoglasnika (A-VI-ON)
 // - jedan: ide u sljedeći slog, prethodni ostaje otvoren (MA-MA, RU-KA, LO-PA-TA)
-// - šumnik + zvonačnik (GR, SL, SM, KR, TV, BR, PL...): oba u sljedeći (I-GRA, VE-SLO, PI-SMO)
+// - dva suglasnika kojima može početi hrvatska riječ (GR-ad, SL-on, DN-o, KR-ava...): oba u sljedeći
+//   (I-GRA, VE-SLO, PI-SMO); ostale (ČN, TN, DNJ, ŠNJ, BN...) se dijele (RUČ-NIK, HLAD-NJAK, ŠET-NJA)
 // - ostale skupine: prvi suglasnik zatvara prethodni slog, ostali idu u sljedeći
 //   (POŠ-TAR, MAČ-KA, MAJ-MUN, SUN-CE, MOR-SKI, TOR-BA, PRI-JA-TELJ-STVO, NAJ-LJEP-ŠI)
 // - iza prefiksa (POD-, NAD-, OD-, IZ-, RAZ-, BEZ-, PRED-) granica je na prefiksu (POD-MOR-NI-CA)
@@ -14,8 +15,12 @@
 // Čisti TS bez ovisnosti: Worker, editor i testovi.
 
 const SAMOGLASNICI = new Set(["A", "E", "I", "O", "U"]);
-/** Zvonačnici (sonanti); ostali suglasnici su šumnici. */
-const ZVONACNICI = new Set(["J", "L", "LJ", "M", "N", "NJ", "R", "V"]);
+/** Dvoglasovne skupine šumnik + zvonačnik kojima počinje hrvatska riječ (BLato, ČLan, DNo, KNJiga, ZMaj...). */
+const POCECI = new Set([
+  "BL", "BR", "CR", "CV", "ČL", "ČV", "DL", "DN", "DR", "DV", "FL", "FR", "GL", "GN", "GR", "HL", "HR", "HV",
+  "KL", "KN", "KNJ", "KR", "KV", "PL", "PLJ", "PR", "SL", "SLJ", "SM", "SN", "SR", "SV", "ŠL", "ŠLJ", "ŠM", "ŠV",
+  "TL", "TR", "TV", "ZL", "ZM", "ZN", "ZR", "ZV", "ŽL", "ŽM", "ŽV",
+]);
 const PREFIKSI = ["PRED", "BEZ", "RAZ", "NAD", "POD", "OD", "IZ"];
 
 /** Glasovi riječi: LJ, NJ i DŽ kao jedan. */
@@ -37,7 +42,7 @@ function jezgreGlasova(g: string[]): number[] {
 /** Koliko suglasnika skupine (između dviju jezgri) ostaje u prethodnom slogu. */
 function uPrethodnom(skupina: string[]): number {
   if (skupina.length <= 1) return 0;
-  if (skupina.length === 2 && !ZVONACNICI.has(skupina[0]) && ZVONACNICI.has(skupina[1]) && skupina[1] !== "J") return 0;
+  if (skupina.length === 2 && POCECI.has(skupina.join(""))) return 0;
   return 1;
 }
 
