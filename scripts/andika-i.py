@@ -5,6 +5,7 @@ Andika nema takvu inačicu slova, pa se obris glifa `I` zamijeni ravnom crtom is
 okomica slova H), a složeni glifi s I (Í, Ì, Î…) pomaknu naglasak na novu sredinu. Izlaz:
   public/fonts/andika-700.ttf   – PDF (pdf-lib, preglednik.ts)
   public/fonts/andika-700.woff2 – web (@font-face u src/styles/andika.css), samo latinica
+Uz to malo l dobije kukicu na dnu da se ne miješa s I.
 Pokreće se jednom; drugi put ne mijenja ništa (I je već crta). Treba fontTools i brotli.
 """
 from pathlib import Path
@@ -41,6 +42,28 @@ else:
             g.recalcBounds(gl)
     f.save(TTF)
     print(f"I: crta {debljina} jedinica, širina {nova_sirina}, naglasci pomaknuti {pomak}")
+
+# Malo l s kukicom na dnu (3. 12. 2026., Anita): bez nje se ne razlikuje od novog velikog I.
+if gl["l"].xMax > 500:
+    print("l već ima kukicu")
+else:
+    pen = TTGlyphPen(None)
+    pen.moveTo((180, 330)); pen.lineTo((180, 1130)); pen.qCurveTo((180, 1423), (160, 1600)); pen.lineTo((460, 1600))
+    pen.lineTo((460, 420)); pen.qCurveTo((460, 255), (600, 255)); pen.lineTo((690, 255)); pen.lineTo((690, -15))
+    pen.lineTo((570, -15)); pen.qCurveTo((180, -15), (180, 330)); pen.closePath()
+    gl["l"] = pen.glyph(); gl["l"].recalcBounds(gl)
+    sirina = 690 + 100
+    pomak = sirina - hmtx["l"][0]
+    hmtx["l"] = (sirina, 160)
+    for ime in f.getGlyphOrder():
+        g = gl[ime]
+        if g.isComposite() and g.components[0].glyphName == "l":
+            for c in g.components[1:]:
+                if c.glyphName == "j": c.x += pomak  # ǉ: j ide desno od kukice
+            hmtx[ime] = (hmtx[ime][0] + pomak, hmtx[ime][1])
+            g.recalcBounds(gl)
+    f.save(TTF)
+    print(f"l: kukica, širina {sirina}")
 
 # Web: latinica (s hrvatskim slovima) i interpunkcija, woff2.
 o = subset.Options(); o.flavor = "woff2"; o.layout_features = ["*"]

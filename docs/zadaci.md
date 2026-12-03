@@ -692,7 +692,8 @@ Andikino veliko I ima prečke gore i dolje, a to djecu zbunjuje. Andika nema ina
 `scripts/andika-i.py` zamijeni obris glifa I ravnom crtom (debljina okomice slova). Iz toga nastaju
 `public/fonts/andika-700.ttf` (PDF) i `public/fonts/andika-700.woff2` (web, samo latinica, učitava ga
 `src/styles/andika.css` umjesto `@fontsource/andika`). Vrijedi svugdje gdje je Andika: znakovi,
-slovarica, kolo slova, Koji glas, igra, PDF. Cijena: veliko I i malo l sad su slični (Il).
+slovarica, kolo slova, Koji glas, igra, PDF. Da se veliko I i malo l ne miješaju (Il), isti skript malom l
+doda kukicu na dnu (glif širi za 150 jedinica; ǉ pomakne j udesno).
 
 ## Izbor fonta za znakove (prijedlog, nije napravljeno)
 
