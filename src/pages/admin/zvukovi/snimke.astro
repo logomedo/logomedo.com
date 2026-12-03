@@ -9,6 +9,7 @@ import { kad } from "../../../lib/katalog";
 import { GLASOVI } from "../../../lib/zadaci/slusanje";
 import { jeWav, obrisiSnimkuGlasa, oznaciSnimku, oznakaVarijante, postaviPrimarnuSnimku, snimkeGlasova, spremiSnimkuGlasa, type SnimkaGlasa } from "../../../lib/zvukovi";
 import { smije } from "../../../lib/admin/ovlasti";
+import "../../../styles/andika.css";
 
 const email = Astro.locals.admin!.email;
 // Snimke glasova su dio kataloga: snima i briše samo superadmin, logoped ih sluša.

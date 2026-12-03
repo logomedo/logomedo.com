@@ -5,6 +5,7 @@ import { BROJEVI_LISTICA, brojeviGlasova, brojeviSlogova, jePoGlasovima, ZADANO_
 import { ODNOSI, ODNOSI_POPIS, odnosiZa, type Odnos } from "../../lib/zadaci/odnosi";
 import { PODJELE, poPodjeli, type Podjela } from "../../lib/podjele-glasova";
 import { ABECEDA, BROJ_STAVKI, PRAVILA_RAZVRSTAVANJA, VRSTE, type PraviloRazvrstavanja, type Vrsta } from "../../lib/zadaci/vrste";
+import "../../styles/andika.css";
 
 const [podrucja, listic, mod] = await Promise.all([svaPodrucja(), zaListic(), logopedskiMod(Astro.locals.admin!.email)]);
 // Isključuju se suglasnici (po fonemima, pa „bez L” ne dira LJ).

@@ -6,7 +6,7 @@ import KatalogKartice from "../../components/KatalogKartice.astro";
 import Ikona from "../../components/Ikona.astro";
 import { noviZnak, postaviAktivan, sviZnakovi } from "../../lib/znakovi-baza";
 import { SKUPINE_ZNAKOVA, skupinaZnaka, ZNAK_MAX, type SkupinaZnaka } from "../../lib/znakovi";
-import "@fontsource/andika/700.css";
+import "../../styles/andika.css";
 import { smije } from "../../lib/admin/ovlasti";
 
 const urednik = smije(Astro.locals.admin!.uloga, "katalog.uredivanje");

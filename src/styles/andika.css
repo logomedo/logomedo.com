@@ -1,0 +1,9 @@
+/* Andika (font za početno čitanje) s velikim I bez crtica gore i dolje (scripts/andika-i.py, 3. 12. 2026.).
+   Zamjena za @fontsource/andika: isti font, samo latinica, a I je ravna crta. PDF koristi andika-700.ttf. */
+@font-face {
+  font-family: "Andika";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 700;
+  src: url(/fonts/andika-700.woff2) format("woff2");
+}

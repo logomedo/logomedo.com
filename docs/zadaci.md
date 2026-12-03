@@ -686,6 +686,14 @@ Najbolje ocijenjene, redom kojim ih vrijedi raditi:
 | Slična slova (b/d/p, uljez među slovima) | 78 | **napravljeno** kroz znakove (dolje) i `percepcija` |
 | Glasovna sinteza (S-I-R → slika) | 76 | treba zvuk po glasu ili logoped čita |
 
+## Veliko I bez crtica (3. 12. 2026., Anita)
+
+Andikino veliko I ima prečke gore i dolje, a to djecu zbunjuje. Andika nema inačicu bez njih, pa
+`scripts/andika-i.py` zamijeni obris glifa I ravnom crtom (debljina okomice slova). Iz toga nastaju
+`public/fonts/andika-700.ttf` (PDF) i `public/fonts/andika-700.woff2` (web, samo latinica, učitava ga
+`src/styles/andika.css` umjesto `@fontsource/andika`). Vrijedi svugdje gdje je Andika: znakovi,
+slovarica, kolo slova, Koji glas, igra, PDF. Cijena: veliko I i malo l sad su slični (Il).
+
 ## Izbor fonta za znakove (prijedlog, nije napravljeno)
 
 Znakovi su sada uvijek Andika (editor, igra, PDF; `public/fonts/andika-700.ttf` se učitava samo kad
