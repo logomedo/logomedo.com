@@ -9,7 +9,7 @@ import { imaOkvir, podrucje, slojevi, type Okvir, type Podrucje } from "../okvir
 import { TEME } from "../teme.ts";
 import { SPREMNICI } from "../spremnici.ts";
 import { prikazSlova } from "../zadaci/slusanje.ts";
-import { rasporedListica, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
+import { rasporedListica, rasporedSlovarice, SLOVARICA_PO_STRANICI, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
 
 /** Slika na papiru: URL (ili null, tada se u okviru ispiše riječ) i natpis ispod (ili ""). */
 /** `znak`: slovo ili brojka iz kataloga znakova, crta se kao znak u okviru (s izmjenom), ne kao riječ. */
@@ -37,7 +37,8 @@ export type TijeloPdf =
   /** Slike bez natpisa (odao bi glas), ispod svake tri prazna kruga: početak, sredina, kraj. */
   /** `slovo`: jedan glas, veliko prije slika; `slova`: više glasova, slovo iznad svake slike (2. 12. 2026.). */
   | { vrsta: "pozicija_glasa"; stupaca: number; slike: SlikaPdf[]; slovo?: string; slova?: string[] }
-  | { vrsta: "listic"; kartice: { slika: SlikaPdf | null; tekst: string }[]; raspored?: RasporedListica }
+  /** `slovarica`: kartica sa `slovo` (veliko i malo u boji, `bojaSlova`), raspored `rasporedSlovarice`; `znak` da preglednik učita Andiku. */
+  | { vrsta: "listic"; kartice: { slika: SlikaPdf | null; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: true; znak?: true }
   | { vrsta: "scena"; pozadina: string | null; gumbi: SlikaPdf[] };
 
 /** `broj` teče kroz cijeli zadatak (ključ za logopeda na dnu stranice), `glas` je ono što logoped izgovori. */
@@ -209,6 +210,14 @@ export function straniceZadatka(vrsta: Vrsta, s: Sadrzaj, rijeci: Map<number, Ri
     return [{ tijelo: { vrsta: "scena", pozadina: urlPozadine(pozadine, sc.pozadina_id), gumbi: sc.gumbi.filter((g) => g.rijec_id !== null).map((g) => sl(g.rijec_id)) }, indeksi: [] }];
   }
   const l = s as Listic;
+  if (l.slovarica) {
+    // Slovarica: slovo ide na papir i bez slike (logoped je dopiše ili nacrta), sva slova na jednoj stranici.
+    const kartice = l.kartice.map((k, i) => ({ k, i })).filter(({ k }) => k.slovo || k.rijec_id || k.tekst);
+    return komadi(kartice, SLOVARICA_PO_STRANICI).map((d) => ({
+      tijelo: { vrsta: "listic", slovarica: true, znak: true, kartice: d.map(({ k }) => ({ slika: k.rijec_id ? { ...sl(k.rijec_id), natpis: "" } : null, tekst: k.tekst, ...(k.slovo ? { slovo: k.slovo } : {}) })) },
+      indeksi: d.map((x) => x.i),
+    }));
+  }
   const kartice = l.kartice.map((k, i) => ({ k, i })).filter(({ k }) => k.rijec_id || k.tekst);
   return komadi(kartice, poStraniciListica(l.raspored)).map((d) => ({
     tijelo: { vrsta: "listic", kartice: d.map(({ k }) => ({ slika: k.rijec_id ? { ...sl(k.rijec_id), natpis: "" } : null, tekst: k.tekst })), raspored: l.raspored },
@@ -230,7 +239,8 @@ export function dokumentZadatka(z: { vrsta: Vrsta; naslov: string; uputa: string
 /** Zadatak složen za prostor okvira `okvir` (null = bez okvira); okvir se ne postavlja. */
 function slozi(z: { vrsta: Vrsta; naslov: string; uputa: string; sadrzaj: Sadrzaj }, rijeci: RijecPdf[], sRijecima: boolean, pozadine: PozadinaPdf[], okvir: Okvir | null): DokumentPdf {
   const naslov = z.naslov || VRSTE[z.vrsta].naziv;
-  const prva: StranicaPdf = { naslov, uputa: z.uputa || undefined, ime: true, tijelo: { vrsta: "listic", kartice: [] } };
+  // Slovarica je plakat, ne listić koji dijete rješava: bez crte za ime.
+  const prva: StranicaPdf = { naslov, uputa: z.uputa || undefined, ime: !(z.vrsta === "listic" && (z.sadrzaj as Listic).slovarica), tijelo: { vrsta: "listic", kartice: [] } };
   const o = podrucje(okvir);
   const prostor: ProstorStranica = { W: o.D - o.L, H: (i) => o.dno - o.vrh - visinaZaglavlja(i === 0 ? prva : { tijelo: prva.tijelo }, o) };
   const str = straniceZadatka(z.vrsta, z.sadrzaj, mapaRijeci(rijeci), sRijecima, pozadine, prostor);
@@ -295,10 +305,12 @@ export function najmanjaSlika(t: TijeloPdf, W: number, H: number): number {
     const redKrugova = t.krugova * 10.5 - 2.5 <= 46 ? 1 : 2, kr = t.krugova ? (redKrugova === 1 ? 12 : 21) : 0, g = t.krugova ? 9 : 6;
     return Math.min((W - (st - 1) * g) / st, (H - (t.legenda ? 14 : 0) - (red - 1) * g) / red - nat(t.slike) - kr, t.krugova ? 46 : 44);
   }
+  if (t.slovarica) return rasporedSlovarice(t.kartice.length, W, H).s;
   const g = 7, tekst = t.kartice.some((k) => k.tekst) ? 9 : 0;
   const r = rasporedListica(t.kartice.length, t.raspored, W, H, g, tekst);
   return Math.min(r.s, (W - (r.stupaca - 1) * g) / r.stupaca);
 }
+
 
 /**
  * Raspored razvrstavanja na papiru (mm), isti za PDF i HTML ispis: mreža slika gore (do 4 u redu, 5–6 slika

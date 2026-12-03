@@ -486,3 +486,36 @@ test("Pozicija glasa „Gdje se nalaze glasovi” bez odabira: više nasumičnih
   const s = slozi("pozicija_glasa", rijeci, { stavki: 6, nacin: "vise" }) as PozicijaGlasa;
   assert.ok(new Set(s.slike.map((x) => x.glas)).size > 1);
 });
+
+import { rasporedSlovarice, slozSlovaricu } from "./vrste.ts";
+test("slovarica: slovo po kartici, riječ počinje tim glasom, provjera i normalizacija", () => {
+  const r = (id: number, rijec: string, slika = true): RijecZadatka => ({ id, rijec, rima: null, slogova: 2, slika: slika ? `/${id}.jpg` : null });
+  const rijeci = [r(1, "auto"), r(2, "lav"), r(3, "ljestve"), r(4, "lopata", false), r(5, "džem"), r(6, "dvorac")];
+  const s = slozSlovaricu(rijeci, () => 0);
+  assert.equal(s.slovarica, true);
+  assert.deepEqual(s.kartice.map((k) => k.slovo), ABECEDA);
+  const id = (sl: string) => s.kartice.find((k) => k.slovo === sl)!.rijec_id;
+  assert.equal(id("A"), 1);
+  assert.equal(id("L"), 2);          // LJESTVE nije L, LOPATA nema sliku
+  assert.equal(id("LJ"), 3);
+  assert.equal(id("DŽ"), 5);
+  assert.equal(id("D"), 6);
+  assert.equal(id("B"), null);       // nema riječi: prazna kartica ostaje
+  // Odabrana slova: samo ona, redom abecede.
+  assert.deepEqual(slozSlovaricu(rijeci, () => 0, ["L", "A"]).kartice.map((k) => k.slovo), ["A", "L"]);
+  // Provjera: riječ koja ne počinje slovom kartice.
+  const m = new Map(rijeci.map((x) => [x.id, x]));
+  const krivo = { slovarica: true, kartice: [{ slovo: "L", rijec_id: 3, tekst: "LJESTVE" }] };
+  assert.ok(provjeri("listic", krivo, m).some((u) => u.gdje === "slovo L"));
+  assert.ok(!provjeri("listic", s, m).some((u) => u.gdje.startsWith("slovo")));
+  // Normalizacija čuva slovo samo u slovarici i samo slova abecede.
+  const n = normaliziraj("listic", { slovarica: true, kartice: [{ slovo: "DŽ", rijec_id: 5, tekst: "DŽEM" }, { slovo: "Q", rijec_id: null, tekst: "" }] }) as any;
+  assert.equal(n.slovarica, true);
+  assert.equal(n.kartice[0].slovo, "DŽ");
+  assert.equal(n.kartice[1].slovo, undefined);
+  assert.equal((normaliziraj("listic", { kartice: [{ slovo: "A", rijec_id: 1, tekst: "" }] }) as any).kartice[0].slovo, undefined);
+  // 30 slova na A4 bez okvira: 5 × 6, slika oko 2 cm uz stupac slova.
+  const ras = rasporedSlovarice(30, 180, 230);
+  assert.equal(ras.stupaca, 5); assert.equal(ras.redova, 6);
+  assert.ok(ras.s > 20 && ras.s + ras.v * 1.1 + 4 <= ras.w + 1e-9 && 6 * ras.h + 5 * ras.g <= 230 + 1e-9);
+});

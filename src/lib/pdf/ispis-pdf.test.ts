@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { PDFDocument } from "pdf-lib";
-import { napraviPdf, prelomi, smjestiSliku } from "./ispis-pdf.ts";
+import { napraviPdf, prelomi, smjestiSliku, uA3 } from "./ispis-pdf.ts";
 import { dokumentBiljeznice, dokumentZadatka, slikeDokumenta, velikeSlike, visinaZaglavlja, type RijecPdf } from "./model.ts";
 import { podrucje } from "../okviri.ts";
 import { prazno, type Izmjena } from "../zadaci/vrste.ts";
@@ -225,4 +225,21 @@ test("bilježnica: koje slovo 4 okvira po stranici, gdje je glas 9 slika po stra
   ], rijeci, 1);
   assert.deepEqual(d.stranice.map((s) => s.tijelo.vrsta), ["koje_slovo", "koje_slovo", "pozicija_glasa", "pozicija_glasa"]);
   assert.match(d.stranice[2].uputa!, /glas Š/);
+});
+
+test("slovarica: 30 slova na jednoj A4 bez crte za ime, Andika, A3 uvećan √2", async () => {
+  const { ABECEDA } = await import("../zadaci/vrste.ts");
+  const kartice = ABECEDA.map((slovo, i) => ({ slovo, rijec_id: (i % 4) + 1, tekst: "RIJEČ" }));
+  const d = dokumentZadatka({ vrsta: "listic", naslov: "Božićna abeceda", uputa: "", sadrzaj: { slovarica: true, kartice } }, rijeci, true);
+  assert.equal(d.stranice.length, 1);
+  assert.equal(d.stranice[0].ime, false);
+  const t = d.stranice[0].tijelo;
+  assert.ok(t.vrsta === "listic" && t.slovarica && t.kartice.length === 30 && t.kartice[6].slovo === "DŽ");
+  assert.ok(JSON.stringify(d.stranice).includes('"znak":true'));   // preglednik učita Andiku
+  const znak = new Uint8Array(readFileSync(new URL("../../../public/fonts/andika-700.ttf", import.meta.url)));
+  const a4 = await napraviPdf(d, new Map(), { ...fontovi, znak });
+  const a3 = await PDFDocument.load(await uA3(a4));
+  assert.equal(a3.getPageCount(), 1);
+  const { width, height } = a3.getPage(0).getSize();
+  assert.ok(Math.abs(width / (72 / 25.4) - 297) < 0.1 && Math.abs(height / (72 / 25.4) - 420) < 0.1);
 });

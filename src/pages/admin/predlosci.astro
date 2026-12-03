@@ -19,7 +19,8 @@ const U_IZRADI: Vrsta[] = [];
 const vrste = (Object.entries(VRSTE) as [Vrsta, (typeof VRSTE)[Vrsta]][]).filter(([kod]) => !U_IZRADI.includes(kod));
 // Svaka vrsta ide u svoje podpodručje (ono je samo oznaka; mijenja se u uređivaču), a gumbi su njezine inačice.
 const gumbi: Record<Vrsta, { tekst: string; nacin?: string }[]> = {
-  listic: [{ tekst: "Iz cijelog kataloga" }],
+  // Abeceda (slovarica, 3. 12. 2026., Anita): za svako slovo slika koja počinje tim glasom, sve na jednoj A4 (PDF i za A3).
+  listic: [{ tekst: "Iz cijelog kataloga" }, { tekst: "Abeceda (slovarica)", nacin: "slovarica" }],
   slogovi: [{ tekst: "Slogovi u riječi", nacin: "analiza" }, { tekst: "Glasovi u riječi", nacin: "glasovi" }, { tekst: "Dugačke i kratke riječi", nacin: "duljina" }],
   // Uparivanje, povezivanje i uljez: jedan gumb po odnosu (rima, isti prvi glas…).
   ...Object.fromEntries((["odabir", "povezivanje", "uljez"] as const).map((v) => [v, odnosiZa(v).map((o) => ({ tekst: ODNOSI[o].naziv, nacin: o }))])) as Record<"odabir" | "povezivanje" | "uljez", { tekst: string; nacin: string }[]>,

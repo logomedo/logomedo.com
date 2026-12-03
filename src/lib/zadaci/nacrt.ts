@@ -89,6 +89,7 @@ export async function slozNacrt(f: FormData, email: string): Promise<Nacrt | "pr
     }
   } else {
     sadrzaj = slozi(vrsta, zaGenerator(await sveRijeci()), zadano);
+    if (vrsta === "listic" && nacin === "slovarica") naslov = "Abeceda";
   }
   if (poGlasovima && (glasova.length || slogova.length)) naslov = [naslov, opisBrojaSlogova(slogova, glasova)].filter(Boolean).join(", ");
   return { vrsta, podrucje_id: podrucje, naslov, uputa: zadanaUputa(vrsta, sadrzaj), sadrzaj };

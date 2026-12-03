@@ -11,7 +11,7 @@ import { jeZadanaUputa, ODNOSI, odnosiZa, oznakaKljuca, uOdnosu, type Odnos } fr
 import {
   BROJ_STAVKI, brojStavki, brojUZadatku, odnosOd, provjeri, rijeciU, zadanaUputa, slikaUStilu, slozi, slozRed, tocnaPolja, izmjenaCss, VRSTE, IZMJENE, PONUDENIH, U_REDU, MAX_GUMBA, MAX_REDOVA, POLJA_MIN, POLJA_MAX, UPUTE_PERCEPCIJE,
   BOJE_DULJINE, DUGA_OD, izbroji, jedinica, krugovaZa, KRUGOVA_MIN, KRUGOVA_MAX, SLOGOVA_MAX, SLOGOVI_SLIKA_MAX, UPUTE_SLOGOVA, jeDuga, slozSlogove, type NacinSlogova, type Slogovi,
-  LISTIC_PO_STRANICI, MREZA_MAX, MREZE_LISTICA, mrezaListica, poStraniciListica, rasporedListica, type RasporedListica,
+  LISTIC_PO_STRANICI, MREZA_MAX, SLOVARICA_PO_STRANICI, DVOSLOV, bojaSlova, rasporedSlovarice, slozSlovaricu, MREZE_LISTICA, mrezaListica, poStraniciListica, rasporedListica, type RasporedListica,
   ABECEDA, BOJE_KOLA, jednaRijec, SLIKA_MIN, SLIKA_MAX, prviGlas, slozKrug, tocneSlike, type Krug, type PrviGlas,
   KATEGORIJA_MIN, KATEGORIJA_MAX, PRAVILA_RAZVRSTAVANJA, RAZVRSTAVANJE_BROJ_MAX, RAZVRSTAVANJE_SLIKA_MAX, TEME_RAZVRSTAVANJA, kategorijaRijeci, slozRazvrstavanje, uputeRazvrstavanja,
   type PraviloRazvrstavanja, type Razvrstavanje, type TemaRazvrstavanja,
@@ -147,7 +147,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   // Broj glasova u riječi (1–2, 3, 4, 5, 6+): izbor ostaje između otvaranja birača; zadano iz „Po glasovima…”.
   let biracGlasova: number[] = [...(poGlasovima()?.glasova ?? [])];
   let biracSlogova: number[] = [...(poGlasovima()?.slogova ?? [])];
-  function biraj(trenutna: number | null, uzor: number | null, nacin: "rima" | "ne-rima" | null, gotovo: (id: number | null) => void) {
+  function biraj(trenutna: number | null, uzor: number | null, nacin: "rima" | "ne-rima" | null, gotovo: (id: number | null) => void, pocetak?: string) {
+    // Slovarica: prvo riječi koje počinju slovom kartice.
+    let naSlovo = !!pocetak;
     let filtar: "sve" | "rima" | "ne-rima" = nacin ?? "sve";
     let samoSlika = false;
     // Slogovi i prvi glas: samo jedna riječ (izraz poput ČAROBNI ŠTAPIĆ nema smisla brojati).
@@ -173,6 +175,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
         ...(u && !znakovi ? ([["sve", "Sve"], ["rima", ODNOSI[odnos()].filtarDa(VELIKO(u.rijec))], ["ne-rima", ODNOSI[odnos()].filtarNe(VELIKO(u.rijec))]] as const).map(([k, t]) =>
           h("button", { type: "button", class: `z-cip${filtar === k ? " on" : ""}`, onclick: () => { filtar = k; koliko = KORAK; crtaj(); } }, t)) : []),
         znakovi ? null : h("button", { type: "button", class: `z-cip${samoSlika ? " on" : ""}`, onclick: () => { samoSlika = !samoSlika; koliko = KORAK; crtaj(); } }, "Samo sa slikom"),
+        pocetak && !znakovi ? h("button", { type: "button", class: `z-cip${naSlovo ? " on" : ""}`, onclick: () => { naSlovo = !naSlovo; koliko = KORAK; crtaj(); } }, `Počinje glasom ${pocetak}`) : null,
         pg && !znakovi ? h("button", { type: "button", class: `z-cip${poGlasu ? " on" : ""}`, onclick: () => { poGlasu = !poGlasu; koliko = KORAK; crtaj(); } }, naslovListica(pg.oznake, pg.pozicija, pg.bez)) : null,
         znakovi ? null : h("span", { class: "z-filtri-glasova" }, h("span", { class: "sitno blijedo" }, "Broj glasova:"),
           // Samo brojevi koje riječi imaju, uz broj riječi: „3 – 12”.
@@ -202,6 +205,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
       const svi = p.rijeci.filter((r) => !r.znak && (!samoJedne || jednaRijec(r.rijec)) &&
         (!q || (rima ? r.rima?.endsWith(rima) : r.rijec.toLocaleLowerCase("hr").includes(q))) &&
         (!samoSlika || r.slika) &&
+        (!naSlovo || prviGlas(r.rijec) === pocetak) &&
         uBrojuGlasova(r.rijec, biracGlasova) && uBrojuSlogova(r.rijec, biracSlogova) &&
         (!poGlasu || odgovara(sGlasovima(r), pg!)) &&
         (!u || filtar === "sve" || (filtar === "rima" ? uOdnosu(odnos(), u, r) || (odnos() === "ista_rijec" && r.id === izvorni(u.id)) : !uOdnosu(odnos(), u, r) && r.id !== izvorni(u.id))));
@@ -244,7 +248,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   const ulogaJeNapisana = (kljuc: string) => novoPoljeNapisano(vrsta, sadrzaj, kljuc, odnos(), jeZnakId);
 
   /** Slot u editoru: klik otvara birač. `uloga`: kojoj skupini polje pripada (ulogeNapisano). */
-  function slot(id: number | null, postavi: (id: number | null) => void, o: { uzor?: number | null; nacin?: "rima" | "ne-rima"; tocno?: boolean; naTocno?: () => void; oznakaTocno?: string; uloga?: string } = {}) {
+  function slot(id: number | null, postavi: (id: number | null) => void, o: { uzor?: number | null; nacin?: "rima" | "ne-rima"; tocno?: boolean; naTocno?: () => void; oznakaTocno?: string; uloga?: string; slovo?: string } = {}) {
     const r = R(id);
     // Nova riječ u napisanom polju ostaje napisana, u praznom polju preuzima oblik svoje uloge (novi red
     // u napisanom stupcu je napisan); znak (slovo, brojka) je uvijek znak.
@@ -252,7 +256,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const uPolje = (n: number | null) => (n !== null && !jeZnakId(n) && napisanoPolje() ? uObliku(n, true) : n);
     return h("div", { class: `z-slot${o.tocno ? " tocno" : ""}` },
       h("button", { type: "button", class: "z-slot-slika", title: "Promijeni sliku",
-        onclick: () => biraj(id, o.uzor ?? null, o.nacin ?? null, (n) => { postavi(uPolje(n)); oznaci(); osvjezi(); }) },
+        onclick: () => biraj(id, o.uzor ?? null, o.nacin ?? null, (n) => { postavi(uPolje(n)); oznaci(); osvjezi(); }, o.slovo) },
         r ? slika(id, "", false) : h("div", { class: "z-slika prazna" }, h("span", {}, "+"))),
       h("div", { class: "z-slot-dno" },
         h("span", { class: "z-rijec" }, r ? VELIKO(r.rijec) : "prazno"),
@@ -719,7 +723,12 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const prije = sadrzaj;
     const napisane = ulogeNapisano(vrsta, prije).filter((u) => ulogaNapisana(u, jeZnakId)).map((u) => u.kljuc);
     const pg = poGlasovima();
-    if (vrsta === "slogovi") sadrzaj = slozSlogove((prije as Slogovi).nacin, zaGenerator(p.rijeci), stavki, (prije as Slogovi).krugova);
+    // Slovarica: ista slova, za svako nova nasumična slika s tim glasom.
+    const slovarica = vrsta === "listic" && (prije as Listic).slovarica;
+    if (slovarica) {
+      const slova = (prije as Listic).kartice.flatMap((k) => (k.slovo ? [k.slovo] : []));
+      sadrzaj = slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA);
+    } else if (vrsta === "slogovi") sadrzaj = slozSlogove((prije as Slogovi).nacin, zaGenerator(p.rijeci), stavki, (prije as Slogovi).krugova);
     else if (vrsta === "koje_slovo") {
       // Isti broj slova i velika/mala; glasovi nasumični, a po glasovima zadatka odabrani (jedni drugima ometači).
       const k = prije as KojeSlovo;
@@ -847,6 +856,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
           h("button", { type: "button", class: "gumb tihi", onclick: () => { s.desno_redoslijed = promijesajRed(s.parovi.length); oznaci(); osvjezi(); } }, "Promiješaj desni stupac")));
     }
     const s = sadrzaj as Listic;
+    if (s.slovarica) return urediSlovaricu(s);
     const pune = s.kartice.filter((k) => k.rijec_id || k.tekst).length;
     const raspored = s.raspored ?? "3x4";
     const r = rasporedListica(Math.min(pune, poStraniciListica(raspored)), raspored, ...prostorListica(true));
@@ -880,6 +890,28 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
       h("button", { type: "button", class: "gumb", onclick: () => { s.kartice.push({ rijec_id: null, tekst: "" }); oznaci(); osvjezi(); } }, "+ Dodaj karticu"));
   }
 
+  /** Slovarica (abeceda): kartica = slovo + slika (birač prvo nudi riječi s tim glasom) + riječ. */
+  function urediSlovaricu(s: Listic): HTMLElement {
+    const postaviRijec = (k: Listic["kartice"][number]) => (n: number | null) => {
+      const stara = R(k.rijec_id); k.rijec_id = n;
+      if (!k.tekst || (stara && k.tekst === VELIKO(stara.rijec))) k.tekst = n ? VELIKO(R(n)!.rijec) : "";
+    };
+    return h("div", { class: "z-uredi" },
+      h("div", { class: "ploha z-scena-dio" },
+        h("div", { class: "z-dio-glava" }, h("b", {}, "Abeceda"), h("span", { class: "sitno blijedo" }, `${s.kartice.length} slova, ${s.kartice.length <= SLOVARICA_PO_STRANICI ? "sva na jednoj stranici A4" : `po ${SLOVARICA_PO_STRANICI} na stranici A4`} (PDF i za A3)`)),
+        h("p", { class: "sitno blijedo" }, "Za svako slovo odaberi sliku: birač prvo nudi riječi koje počinju tim glasom. Riječ koje nema u katalogu (za temu, npr. BOR, CIMET) upiši u biraču i klikni „+ Dodaj riječ”, a sliku joj napravi u Katalogu. Slovo bez slike ostaje na papiru s praznim mjestom.")),
+      h("div", { class: "z-listic-uredi" }, ...s.kartice.map((k, i) => h("div", { class: "ploha z-kartica-uredi" },
+        h("select", { class: "z-slovo-izbor", style: `color:${bojaSlova(i)}`, "aria-label": "Slovo", onchange: (e: Event) => { k.slovo = (e.target as HTMLSelectElement).value; oznaci(); osvjezi(); } },
+          ...ABECEDA.map((sl) => h("option", { value: sl, selected: sl === k.slovo }, `${sl} ${sl.toLocaleLowerCase("hr")}`))),
+        slot(k.rijec_id, postaviRijec(k), { slovo: k.slovo }),
+        h("input", { type: "text", value: k.tekst, placeholder: "Riječ ispod slike", maxLength: 200, oninput: (e: Event) => { k.tekst = (e.target as HTMLInputElement).value; oznaci(); } }),
+        redGumbi(s.kartice, i)))),
+      h("button", { type: "button", class: "gumb", onclick: () => {
+        const ima = new Set(s.kartice.map((k) => k.slovo));
+        s.kartice.push({ slovo: ABECEDA.find((x) => !ima.has(x)) ?? "A", rijec_id: null, tekst: "" }); oznaci(); osvjezi();
+      } }, "+ Dodaj slovo"));
+  }
+
   function promijesajRed(n: number): number[] {
     const r = Array.from({ length: n }, (_, i) => i);
     for (let i = n - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; }
@@ -897,6 +929,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   };
   /** Mreža listića; `dio` = kartice jedne A4 stranice, `prva` = stranica sa zaglavljem. Veličina i položaj kao u PDF-u (ispis-pdf.ts). */
   function listicMreza(s: Listic, a4 = false, dio?: Listic["kartice"], prva = true) {
+    if (s.slovarica) return slovaricaMreza(s, a4, dio, prva);
     const pune = s.kartice.filter((k) => k.rijec_id || k.tekst);
     const kartice = dio ?? pune;
     const tekst = pune.some((k) => k.tekst) ? 9 : 0;
@@ -907,6 +940,25 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const stil = a4 ? `grid-template-columns:repeat(${r.stupaca},${Math.floor(r.s)}mm);justify-content:center;flex:1;${okomito}${prva ? "" : ";margin-top:8mm"}` : s.raspored === "auto" && pune.length <= 6 ? `grid-template-columns:repeat(${r.stupaca},minmax(0,${pune.length <= 2 ? 340 : 240}px));justify-content:center` : undefined;
     return h("div", { class: "z-listic", style: stil }, ...kartice.map((k) =>
       h("figure", {}, slika(k.rijec_id, "", false), h("figcaption", {}, k.tekst))));
+  }
+
+  /**
+   * Slovarica: kartice kao u PDF-u (vrste.ts `rasporedSlovarice`, ispis-pdf.ts): slovo lijevo, slika desno,
+   * riječ dolje. Zaglavlje nema crtu za ime, pa je prostor za ~10 mm viši od listića.
+   */
+  function slovaricaMreza(s: Listic, a4: boolean, dio?: Listic["kartice"], prva = true) {
+    const kartice = (dio ?? s.kartice).filter((k) => k.slovo || k.rijec_id || k.tekst);
+    const o = podrucjeOkvira(okvirZaIspis());
+    const m = rasporedSlovarice(kartice.length, o.D - o.L, o.dno - o.vrh - (prva ? 19 + (uputa ? 8 : 0) : 8));
+    const stil = a4
+      ? `grid-template-columns:repeat(${m.stupaca},${mm(m.w)});grid-auto-rows:${mm(m.h)};gap:${mm(m.g)};justify-content:center;align-content:center;flex:1;--s:${mm(m.s)};--sy:${mm(m.sy)};--t:${mm(m.tekst)};--v:${mm(m.v)}${prva ? "" : ";margin-top:8mm"}`
+      : undefined;
+    // Boja slova po mjestu na stranici, kao PDF.
+    return h("div", { class: `z-slovarica${a4 ? " a4-slovarica" : ""}`, style: stil }, ...kartice.map((k, i) =>
+      h("figure", {},
+        k.rijec_id ? h("div", { class: "z-slovarica-slika" }, slika(k.rijec_id, "", false)) : null,
+        k.slovo ? h("b", { class: "z-slovarica-slovo", style: `color:${bojaSlova(i)}${k.slovo.length > 1 ? `;--m:${DVOSLOV}` : ""}` }, h("span", {}, k.slovo), h("span", {}, k.slovo.toLocaleLowerCase("hr"))) : null,
+        h("figcaption", {}, k.tekst))));
   }
 
   // ---------- Pogled: Ispis (A4) ----------
@@ -1019,8 +1071,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     if (vrsta === "listic") {
       // Listić po stranicama kao PDF: na stranicu stane koliko daje mreža, zaglavlje samo na prvoj.
       const l = sadrzaj as Listic;
-      const pune = l.kartice.filter((k) => k.rijec_id || k.tekst);
-      const n = poStraniciListica(l.raspored);
+      const pune = l.kartice.filter((k) => k.rijec_id || k.tekst || (l.slovarica && k.slovo));
+      const n = l.slovarica ? SLOVARICA_PO_STRANICI : poStraniciListica(l.raspored);
       const dijelovi = pune.length ? Array.from({ length: Math.ceil(pune.length / n) }, (_, i) => pune.slice(i * n, i * n + n)) : [[]];
       return h("div", { class: "a4-okvir" }, ...dijelovi.map((dio, i) => h("article", a4Atributi(),
         okvirSloj(),
@@ -1056,18 +1108,20 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   }
 
   function zaglavljeA4() {
+    // Slovarica je plakat: bez crte za ime (kao PDF).
+    const slovarica = vrsta === "listic" && !!(sadrzaj as Listic).slovarica;
     return h("header", {}, h("h1", {}, naslov || VRSTE[vrsta].naziv), uputa ? h("p", {}, uputa) : null,
-      h("div", { class: "a4-ime" }, "Ime: ", h("span", {})));
+      slovarica ? null : h("div", { class: "a4-ime" }, "Ime: ", h("span", {})));
   }
 
-  async function preuzmiPdf(e: Event) {
+  async function preuzmiPdf(e: Event, a3 = false) {
     const gumb = e.currentTarget as HTMLButtonElement;
     const tekst = gumb.textContent;
     gumb.disabled = true; gumb.textContent = "Pripremam PDF…";
     try {
       const [{ dokumentZadatka }, pdf] = await Promise.all([import("../pdf/model.ts"), import("../pdf/preglednik.ts")]);
       const dok = dokumentZadatka({ vrsta, naslov, uputa: uputaIspisa(), sadrzaj, okvir }, p.rijeci, sRijecima, pozadine);
-      await pdf.preuzmiPdf(dok, pdf.imePdfa(dok.naslov), (g, u) => { gumb.textContent = u ? `Slike ${g}/${u}…` : "Pripremam PDF…"; });
+      await pdf.preuzmiPdf(dok, a3 ? pdf.imePdfa(dok.naslov).replace(/\.pdf$/, "-a3.pdf") : pdf.imePdfa(dok.naslov), (g, u) => { gumb.textContent = u ? `Slike ${g}/${u}…` : "Pripremam PDF…"; }, a3);
       gumb.textContent = tekst;
     } catch (err) {
       console.error(err);
@@ -1221,6 +1275,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   function ploca(): HTMLElement {
     const upozorenja = upozorenjaSvih();
     const granice = BROJ_STAVKI[vrsta];
+    const slovarica = vrsta === "listic" && !!(sadrzaj as Listic).slovarica;
     const poljeBroja = h("input", { type: "number", min: granice?.min ?? 1, max: granice?.max ?? 12, value: postavke.stavki, oninput: (e: Event) => (postavke.stavki = brojStavki(vrsta, (e.target as HTMLInputElement).value)) });
     return plocaEl = h("aside", { class: "z-ploca" },
       h("div", { class: "ploha z-polja" },
@@ -1248,15 +1303,15 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
         : h("div", { class: "ploha z-upozorenja ok" }, "✓ Zadatak je ispravan."),
       VRSTE[vrsta].odnos || vrsta === "listic" || vrsta === "percepcija" || vrsta === "prvi_glas" || vrsta === "slogovi" || vrsta === "razvrstavanje" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa" ? h("details", { class: "ploha z-slozi" },
         h("summary", {}, "Složi automatski iz kataloga"),
-        h("label", {}, `${granice?.naziv ?? "Broj redova"} (do ${granice?.max ?? 12})`), poljeBroja,
+        slovarica ? h("p", { class: "sitno blijedo" }, "Ista slova, za svako nasumična riječ sa slikom koja počinje tim glasom.") : h("label", {}, `${granice?.naziv ?? "Broj redova"} (do ${granice?.max ?? 12})`), slovarica ? null : poljeBroja,
         vrsta === "slogovi" ? h("p", { class: "sitno blijedo" }, (sadrzaj as Slogovi).nacin === "duljina" ? "Pola kratkih (1–2 sloga), pola dugačkih (3 i više) riječi sa slikom." : (sadrzaj as Slogovi).nacin === "glasovi" ? "Podjednako riječi od 3 do 7 glasova; krugova koliko treba najduža." : "Podjednako riječi od 1 sloga do broja krugova; krugova koliko treba najduža.") : null,
         vrsta === "percepcija" ? h("p", { class: "sitno blijedo" }, "Nasumične riječi sa slikom, po jedna u redu.") : null,
         vrsta === "razvrstavanje" ? h("p", { class: "sitno blijedo" }, `${PRAVILA_RAZVRSTAVANJA[(sadrzaj as Razvrstavanje).pravilo].naziv}: nove oznake s dovoljno riječi sa slikom (brojevi susjedni), slike ravnomjerno po kategorijama.`) : null,
         vrsta === "koje_slovo" ? h("p", { class: "sitno blijedo" }, `Nasumični glasovi, svaki među ${(sadrzaj as KojeSlovo).grafema} slova (najprije slična: S, Š, Z…).`) : null,
         vrsta === "pozicija_glasa" ? h("p", { class: "sitno blijedo" }, `${(sadrzaj as PozicijaGlasa).glas ? `Glas ${(sadrzaj as PozicijaGlasa).glas}` : "Glas koji katalog ima na sve tri pozicije"}: slike podjednako s glasom na početku, u sredini i na kraju.`) : null,
         vrsta === "prvi_glas" ? h("p", { class: "sitno blijedo" }, `Nasumična slova s kola, svako s ${SLIKA_MIN} slika: 3–5 počinje tim glasom, ostale ne.`) : null,
-        vrsta === "percepcija" || vrsta === "prvi_glas" || vrsta === "slogovi" || vrsta === "razvrstavanje" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa" ? null : h("label", { class: "z-kvacica" }, h("input", { type: "checkbox", checked: postavke.maxSlogova === 3, onchange: (e: Event) => (postavke.maxSlogova = (e.target as HTMLInputElement).checked ? 3 : 0) }), " Najviše 3 sloga"),
-        vrsta === "percepcija" || vrsta === "prvi_glas" || vrsta === "slogovi" || vrsta === "razvrstavanje" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa" ? null : h("label", { class: "z-kvacica" }, h("input", { type: "checkbox", checked: postavke.samoSaSlikom, onchange: (e: Event) => (postavke.samoSaSlikom = (e.target as HTMLInputElement).checked) }), " Samo riječi sa slikom"),
+        slovarica || vrsta === "percepcija" || vrsta === "prvi_glas" || vrsta === "slogovi" || vrsta === "razvrstavanje" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa" ? null : h("label", { class: "z-kvacica" }, h("input", { type: "checkbox", checked: postavke.maxSlogova === 3, onchange: (e: Event) => (postavke.maxSlogova = (e.target as HTMLInputElement).checked ? 3 : 0) }), " Najviše 3 sloga"),
+        slovarica || vrsta === "percepcija" || vrsta === "prvi_glas" || vrsta === "slogovi" || vrsta === "razvrstavanje" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa" ? null : h("label", { class: "z-kvacica" }, h("input", { type: "checkbox", checked: postavke.samoSaSlikom, onchange: (e: Event) => (postavke.samoSaSlikom = (e.target as HTMLInputElement).checked) }), " Samo riječi sa slikom"),
         h("button", { type: "button", class: "gumb", onclick: () => {
           if (rijeciU(vrsta, sadrzaj).length && !confirm("Zamijeniti sadržaj novim prijedlogom?")) return;
           slozIznova(postavke.stavki);
@@ -1301,7 +1356,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
         h("button", { type: "button", class: "gumb mali", title: "Smanji list", onclick: () => zoom(-0.1) }, "−"),
         h("button", { type: "button", class: "gumb mali z-zoom-posto", title: "Klikni: list stane u širinu", onclick: () => { mjerilo = null; primijeniMjerilo(); } }, zoomTekst),
         h("button", { type: "button", class: "gumb mali", title: "Povećaj list", onclick: () => zoom(0.1) }, "+")) : null,
-      pogled === "ispis" ? h("button", { type: "button", class: "gumb glavni mali", onclick: preuzmiPdf }, "Preuzmi PDF") : null,
+      pogled === "ispis" ? h("button", { type: "button", class: "gumb glavni mali", onclick: (e: Event) => preuzmiPdf(e) }, "Preuzmi PDF") : null,
+      pogled === "ispis" ? h("button", { type: "button", class: "gumb mali", title: "Ista stranica uvećana na A3 (npr. abeceda za zid)", onclick: (e: Event) => preuzmiPdf(e, true) }, "PDF za A3") : null,
       pogled !== "uredi" ? h("button", { type: "button", class: "gumb mali", onclick: () => document.documentElement.requestFullscreen?.() }, "Cijeli zaslon") : null,
       stanjeEl, spremiGumb,
     );

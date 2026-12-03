@@ -6,7 +6,7 @@
 // Fontovi (Nunito 800/900, OFL) ugrađuju se kao podskup, pa hrvatska slova rade svugdje.
 
 import { concatTransformationMatrix, degrees, LineCapStyle, popGraphicsState, pushGraphicsState, PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { rasporedListica, type Izmjena } from "../zadaci/vrste.ts";
+import { bojaSlova, DVOSLOV, rasporedListica, rasporedSlovarice, type Izmjena } from "../zadaci/vrste.ts";
 import fontkit from "@pdf-lib/fontkit";
 import { prelomi } from "./sirine.ts";
 import { TEME } from "../teme.ts";
@@ -86,7 +86,7 @@ class Platno {
    * matrica oko središta (pdf-lib drawText ne zna zrcaliti), siva je ionako crna. `kutCss` je zakret u
    * stupnjevima kao CSS `rotate()` (u smjeru kazaljke; u PDF-u os y gleda gore, pa se oduzima).
    */
-  znak(t: string, cx: number, cy: number, pt: number, izmjena: Izmjena = "", kutCss = 0) {
+  znak(t: string, cx: number, cy: number, pt: number, izmjena: Izmjena = "", kutCss = 0, boja = TINTA) {
     const X = this.X(cx), Y = this.Y(cy);
     const kut = (izmjena === "naopako" ? Math.PI : izmjena === "lijevo" ? Math.PI / 2 : izmjena === "desno" ? -Math.PI / 2 : 0) - (kutCss * Math.PI) / 180;
     const sx = (izmjena === "zrcalo" ? -1 : 1) * (izmjena === "mala" ? 0.68 : 1), sy = izmjena === "mala" ? 0.68 : 1;
@@ -96,7 +96,7 @@ class Platno {
     this.page.pushOperators(pushGraphicsState(), concatTransformationMatrix(a, b, cc, d, X - a * X - cc * Y, Y - b * X - d * Y));
     const w = this.f.znak.widthOfTextAtSize(t, pt);
     // Osnovna crta tako da je visina velikog slova (~0.7 pt) centrirana oko cy.
-    this.page.drawText(t, { x: X - w / 2, y: Y - pt * 0.35, size: pt, font: this.f.znak, color: TINTA });
+    this.page.drawText(t, { x: X - w / 2, y: Y - pt * 0.35, size: pt, font: this.f.znak, color: boja });
     this.page.pushOperators(popGraphicsState());
   }
 
@@ -124,6 +124,20 @@ export function smjestiSliku(sirina: number, visina: number, o: { x: number; y: 
 }
 
 export { prelomi } from "./sirine.ts";
+
+/** A4 PDF na A3: svaka stranica uvećana √2 puta (A3 je točno A4 × √2), vektori i tekst ostaju oštri. */
+export async function uA3(a4: Uint8Array): Promise<Uint8Array> {
+  const izvor = await PDFDocument.load(a4);
+  const pdf = await PDFDocument.create();
+  pdf.setTitle(izvor.getTitle() ?? "");
+  pdf.setCreator("logomedo.com");
+  pdf.setProducer("logomedo.com");
+  pdf.setLanguage("hr");
+  const k = Math.SQRT2;
+  const stranice = await pdf.embedPages(izvor.getPages());
+  for (const s of stranice) pdf.addPage([A4.h * MM, A4.h * k * MM]).drawPage(s, { x: 0, y: 0, xScale: k, yScale: k });
+  return pdf.save();
+}
 
 export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: FontoviPdf): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
@@ -435,7 +449,33 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
       }
     }
 
-    if (t.vrsta === "listic") {
+    if (t.vrsta === "listic" && t.slovarica) {
+      // Slovarica (vrste.ts rasporedSlovarice): kartica s rubom, slovo lijevo, slika desno, riječ dolje.
+      // Slovo se crta poslije slike, pa dvoslov (DŽ) koji zađe u sliku ne prekrije njezina bijela podloga.
+      const r = rasporedSlovarice(t.kartice.length, W, H);
+      const y0 = vrh + Math.max(0, (H - r.redova * r.h - (r.redova - 1) * r.g) / 2);
+      for (const [i, k] of t.kartice.entries()) {
+        const x = L + (i % r.stupaca) * (r.w + r.g), y = y0 + Math.floor(i / r.stupaca) * (r.h + r.g);
+        p.okvir(x, y, r.w, r.h, 3, 0.8, BIJELO, LADICA_RUB);
+        const img = k.slika ? await ugradi(k.slika.url) : null;
+        if (img) p.slika(img, x + r.w - r.s - 1.5, y + r.sy, r.s, r.s, k.slika!.izmjena);
+        if (k.slovo) {
+          const boja = hex(bojaSlova(i)), mala = k.slovo.toLocaleLowerCase("hr");
+          // Visina velikog slova ~0.7 pt; dvoslovi (DŽ, LJ, NJ) manji, a i oni do pola kartice.
+          let pt = (r.v / 0.7) * MM * (k.slovo.length > 1 ? DVOSLOV : 1);
+          while (pt > 8 && p.sirinaZnaka(k.slovo, pt) > r.w * 0.5) pt -= 0.5;
+          const v = (pt * 0.7) / MM;
+          p.znak(k.slovo, x + 2 + p.sirinaZnaka(k.slovo, pt) / 2, y + 2 + v / 2, pt, "", 0, boja);
+          p.znak(mala, x + 2 + p.sirinaZnaka(mala, pt) / 2, y + 2 + v * 1.55 + v / 2, pt, "", 0, boja);
+        }
+        if (k.tekst) {
+          let pt = 10;
+          while (pt > 6 && p.sirina(k.tekst, pt) > r.w - 3) pt -= 0.5;
+          p.tekst(k.tekst, x + r.w / 2, y + r.h - r.tekst + (r.tekst - (pt * 1.25) / MM) / 2, pt);
+        }
+      }
+    }
+    else if (t.vrsta === "listic") {
       // 3 × 4, ili mreža prema broju kartica (manje kartica, veće slike); tekst ispod slike.
       const g = 7, tekst = t.kartice.some((k) => k.tekst) ? 9 : 0;
       const { stupaca, redova, s: velicina } = rasporedListica(t.kartice.length, t.raspored, W, H, g, tekst);

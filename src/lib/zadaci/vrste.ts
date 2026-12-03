@@ -21,7 +21,11 @@ type Id = number | null;
  * za listiće bez polja). Na stranicu stane C × R slika, ostale idu na sljedeću.
  */
 export type RasporedListica = "auto" | `${number}x${number}`;
-export interface Listic { kartice: { rijec_id: Id; tekst: string }[]; raspored?: RasporedListica }
+/**
+ * `slovarica` (abeceda, 3. 12. 2026., Anita): kartica ima svoje `slovo` (A … Ž), na papiru veliko i malo
+ * slovo u boji uz sliku i riječ; sva slova na jednoj A4 (`rasporedSlovarice`), PDF i za A3.
+ */
+export interface Listic { kartice: { rijec_id: Id; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: boolean }
 /** Najviše kartica na jednoj A4 stranici listića s rasporedom `auto`. */
 export const LISTIC_PO_STRANICI = 12;
 /** Granice vlastite mreže (A4 uspravno: 5 × 6 daje slike od oko 3 cm). */
@@ -39,6 +43,29 @@ export function mrezaListica(r: string | undefined): { stupaca: number; redova: 
 /** Koliko kartica stane na jednu stranicu listića. */
 export const poStraniciListica = (r: RasporedListica | undefined) => { const m = mrezaListica(r ?? "3x4"); return r === "auto" || !m ? LISTIC_PO_STRANICI : m.stupaca * m.redova; };
 
+/** Sva slova abecede (30) stanu na jednu A4; više kartica ide na sljedeću stranicu. */
+export const SLOVARICA_PO_STRANICI = 30;
+/** Boje slova slovarice redom (kao na zidnoj slovarici); dovoljno tamne da se čitaju i na sivom ispisu. */
+export const BOJE_SLOVARICE = ["#d62828", "#f07c00", "#2a9d8f", "#1d6fb8", "#8e44ad", "#d63a7a", "#3a8f22"];
+/** Visina velikog slova slovarice kao dio visine kartice; malo je ispod njega. */
+export const VISINA_SLOVA = 0.22;
+/** Dvoslov (DŽ, LJ, NJ) je manji, da ne zađe duboko u sliku. */
+export const DVOSLOV = 0.75;
+export const bojaSlova = (i: number) => BOJE_SLOVARICE[i % BOJE_SLOVARICE.length];
+/**
+ * Kartica slovarice na papiru (mm), ista za PDF i HTML ispis: mreža `stupaca` × `redova` kartica `w` × `h`
+ * s razmakom `g`. Lijevo je stupac slova (veliko pa malo, visina velikog `v`), desno slika `s` × `s`
+ * (`sy` od vrha kartice), riječ dolje (`tekst` mm). Dvoslovi (DŽ, LJ, NJ) smiju malo preko slike. 30 slova: 5 × 6.
+ */
+export function rasporedSlovarice(n: number, W: number, H: number) {
+  n = Math.max(1, Math.min(SLOVARICA_PO_STRANICI, n));
+  const stupaca = n <= 4 ? 2 : n <= 9 ? 3 : n <= 20 ? 4 : 5, redova = Math.ceil(n / stupaca), g = 3, tekst = 6;
+  const w = (W - (stupaca - 1) * g) / stupaca;
+  const h = Math.min((H - (redova - 1) * g) / redova, w * 1.15);
+  const v = h * VISINA_SLOVA;
+  const s = Math.max(0, Math.min(w - 4 - v * 1.1, h - tekst - 2));
+  return { stupaca, redova, g, w, h, s, sy: Math.max(1.5, (h - tekst - s) / 2), v, tekst };
+}
 /**
  * Mreža stranice listića s `n` kartica u prostoru `W` × `H` mm (razmak `g`, `tekst` mm ispod slike):
  * fiksna mreža rasporeda, ili za `auto` broj stupaca koji daje najveću sliku (kod jednake, manje
@@ -429,8 +456,17 @@ function glasoviZadatka(x: unknown): { po_glasovima?: GlasoviZadatka } {
 export function normaliziraj(v: Vrsta, ulaz: unknown): Sadrzaj {
   const o = obj(ulaz);
   switch (v) {
-    case "listic":
-      return { kartice: niz(o.kartice, MAX_KARTICA_LISTICA, (k) => ({ rijec_id: id(obj(k).rijec_id), tekst: String(obj(k).tekst ?? "").slice(0, 200) })), raspored: o.raspored === "auto" ? "auto" : mrezaListica(String(o.raspored)) ? (String(o.raspored) as RasporedListica) : "3x4" };
+    case "listic": {
+      const slovarica = o.slovarica === true;
+      return {
+        kartice: niz(o.kartice, MAX_KARTICA_LISTICA, (k) => {
+          const sl = String(obj(k).slovo ?? "");
+          return { rijec_id: id(obj(k).rijec_id), tekst: String(obj(k).tekst ?? "").slice(0, 200), ...(slovarica && ABECEDA.includes(sl) ? { slovo: sl } : {}) };
+        }),
+        raspored: o.raspored === "auto" ? "auto" : mrezaListica(String(o.raspored)) ? (String(o.raspored) as RasporedListica) : "3x4",
+        ...(slovarica ? { slovarica } : {}),
+      };
+    }
     case "odabir":
       return {
         odnos: odnosOd(o), ...glasoviZadatka(o.po_glasovima),
@@ -558,6 +594,10 @@ export function provjeri(v: Vrsta, s: Sadrzaj, rijeci: Map<number, RijecZadatka>
   if (v === "listic") {
     const l = s as Listic;
     if (!l.kartice.some((k) => k.rijec_id)) u.push({ gdje: "listić", poruka: "Listić nema nijednu sliku." });
+    if (l.slovarica) for (const k of l.kartice) {
+      const r = R(k.rijec_id);
+      if (k.slovo && r && !r.znak && prviGlas(r.rijec) !== k.slovo) u.push({ gdje: `slovo ${k.slovo}`, poruka: `${ime(k.rijec_id)} ne počinje glasom ${k.slovo}.` });
+    }
     return u;
   }
   if (v === "scena") {
@@ -867,6 +907,21 @@ function promijesaj<T>(a: T[], rnd: () => number): T[] {
   return b;
 }
 
+/**
+ * Slovarica: za svako slovo abecede (ili zadana `slova`, redom abecede) nasumična riječ sa slikom koja
+ * počinje tim glasom; slovo bez takve riječi ostaje s praznom karticom (logoped je bira ili doda riječ).
+ */
+export function slozSlovaricu(rijeci: RijecZadatka[], rnd: () => number = Math.random, slova: string[] = ABECEDA): Listic {
+  const sa = rijeci.filter((r) => !r.znak && r.slika);
+  return {
+    slovarica: true, raspored: "auto",
+    kartice: ABECEDA.filter((sl) => slova.includes(sl)).map((slovo) => {
+      const r = promijesaj(sa.filter((x) => prviGlas(x.rijec) === slovo), rnd)[0];
+      return { slovo, rijec_id: r?.id ?? null, tekst: r ? r.rijec.toLocaleUpperCase("hr") : "" };
+    }),
+  };
+}
+
 export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () => number = Math.random): Sadrzaj {
   // Istoznačnice: iz grupe jedna riječ, prednost ona s traženim glasom (KREVET ili POSTELJA, ne obje).
   // Izrazi od više riječi (ČAROBNI ŠTAPIĆ) samo za radni listić (Anita, 2. 12. 2026.).
@@ -922,6 +977,7 @@ export function slozi(v: Vrsta, sveRijeci: RijecZadatka[], p: Postavke, rnd: () 
     const trazi: Trazi = p.nacin === "par" ? "par" : "razlicitu";
     return { trazi, stavke: (izbor.length ? izbor : [null]).map((r) => slozRed(r?.id ?? null, 4, trazi, rnd)) };
   }
+  if (v === "listic" && p.nacin === "slovarica") return slozSlovaricu(rijeci, rnd);
   if (v === "listic") {
     return { kartice: promijesaj(dobre, rnd).slice(0, n).map((r) => ({ rijec_id: r.id, tekst: r.rijec.toLocaleUpperCase("hr") })), raspored: "auto" };
   }

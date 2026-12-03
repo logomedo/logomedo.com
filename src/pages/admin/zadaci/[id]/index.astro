@@ -339,6 +339,17 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   .z-listic { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 18px; }
   .z-listic figure { margin: 0; display: flex; flex-direction: column; gap: 8px; }
   .z-listic figcaption { text-align: center; font-weight: 700; letter-spacing: .04em; }
+  /* Slovarica (abeceda): kartica kao u PDF-u (vrste.ts rasporedSlovarice): slovo lijevo, slika desno, riječ dolje. */
+  .z-slovarica { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 10px; }
+  .z-slovarica figure { position: relative; margin: 0; aspect-ratio: 1 / 1.07; border: 1px solid #b5ad9f; border-radius: 10px; background: #fff; overflow: hidden; }
+  .z-slovarica-slika { position: absolute; top: 6%; right: 4%; width: var(--s, 68%); aspect-ratio: 1; }
+  .z-slovarica-slika .z-slika { border: 0; border-radius: 0; background: none; height: 100%; }
+  .z-slovarica-slika .z-slika img { padding: 0; }
+  .z-slovarica-slovo { position: absolute; top: 4%; left: 5%; display: flex; flex-direction: column; font-family: Andika, "Nunito Variable", sans-serif; font-weight: 700;
+    font-size: calc(var(--v-pismo, 1.9rem) * var(--m, 1)); line-height: 1.12; }
+  .z-slovarica figcaption { position: absolute; left: 2px; right: 2px; bottom: 0; height: var(--t, 20%); display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: .78rem; letter-spacing: .03em; white-space: nowrap; overflow: hidden; }
+  .z-slovo-izbor { font-family: Andika, "Nunito Variable", sans-serif; font-size: 1.5rem; font-weight: 700; text-align: center; text-align-last: center; }
 
   /* Ispis: A4 na ekranu, samo stranica na papiru */
   .a4-okvir { background: var(--povrsina-2); border-radius: 18px; padding: 28px; overflow-x: auto; }
@@ -451,6 +462,11 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   /* Do 5 u redu, nepun red centriran (kao PDF). */
   .a4-scena-gumbi { display: flex; flex-wrap: wrap; justify-content: center; gap: 5mm; } .a4-scena-gumbi > * { width: min(32mm, calc((100% - 20mm) / 5)); }
   .a4 .z-listic { grid-template-columns: repeat(3, 1fr); gap: 7mm; } .a4 .z-listic figcaption { font-size: 12pt; }
+  .a4 .a4-slovarica figure { aspect-ratio: auto; border-width: .8pt; border-radius: 3mm; }
+  .a4 .a4-slovarica .z-slovarica-slika { top: var(--sy); right: 1.5mm; width: var(--s); }
+  /* Visina velikog slova je --v (Andika: ~0,7 em); malo slovo ispod, kao PDF. */
+  .a4 .a4-slovarica .z-slovarica-slovo { top: 2mm; left: 2mm; --v-pismo: calc(var(--v) / .7); line-height: 1.08; }
+  .a4 .a4-slovarica figcaption { height: var(--t); font-size: 10pt; color: #1a1a1a; }
   /* Listić po stranicama: svaka A4 stranica zasebno, na ekranu s razmakom, na papiru nova stranica. */
   .a4-listic, .a4-stranica { height: 297mm; overflow: hidden; }
   /* Stranica kao PDF (model.ts dokumentZadatka): redovi raspoređeni po visini (PDF `raspodijeli`), slike koje PDF smanjuje iz --s. */

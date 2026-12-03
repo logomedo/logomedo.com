@@ -5,7 +5,7 @@
 // CSP stranice dopušta fetch samo na 'self'. Svaka se smanji na ≤ 800 px i spremi kao
 // JPEG (A4 okvir od ~40 mm je ~470 px na 300 dpi), pa PDF ima stotine KB, ne desetke MB.
 
-import { napraviPdf, type FontoviPdf } from "./ispis-pdf.ts";
+import { napraviPdf, uA3, type FontoviPdf } from "./ispis-pdf.ts";
 import { SIVA, slikeDokumenta, velikeSlike, type DokumentPdf } from "./model.ts";
 import { jeUkrasUrl } from "../okviri.ts";
 
@@ -71,8 +71,11 @@ async function smanji(url: string, najvise = NAJVISE_PX): Promise<Uint8Array | n
   }
 }
 
-/** Složi PDF i ponudi ga za preuzimanje. `napredak(gotovo, ukupno)` za tekst gumba. */
-export async function preuzmiPdf(dok: DokumentPdf, imeDatoteke: string, napredak?: (gotovo: number, ukupno: number) => void) {
+/**
+ * Složi PDF i ponudi ga za preuzimanje. `napredak(gotovo, ukupno)` za tekst gumba. `a3`: iste stranice
+ * uvećane na A3 (slovarica za zid); slike se onda smanjuju manje, da i uvećane budu oštre.
+ */
+export async function preuzmiPdf(dok: DokumentPdf, imeDatoteke: string, napredak?: (gotovo: number, ukupno: number) => void, a3 = false) {
   const urls = slikeDokumenta(dok);
   const velike = velikeSlike(dok);
   const f = ucitajFontove();
@@ -83,12 +86,13 @@ export async function preuzmiPdf(dok: DokumentPdf, imeDatoteke: string, napredak
   const red = [...urls];
   await Promise.all(Array.from({ length: Math.min(6, red.length) }, async () => {
     for (let u = red.shift(); u; u = red.shift()) {
-      const b = await smanji(u, velike.has(u) ? NAJVISE_PX_VELIKE : NAJVISE_PX);
+      const b = await smanji(u, Math.round((velike.has(u) ? NAJVISE_PX_VELIKE : NAJVISE_PX) * (a3 ? Math.SQRT2 : 1)));
       if (b) slike.set(u, b);
       napredak?.(++gotovo, urls.length);
     }
   }));
-  const bajtovi = await napraviPdf(dok, slike, { ...(await f), znak: await ucitajAndiku(dok) });
+  const a4 = await napraviPdf(dok, slike, { ...(await f), znak: await ucitajAndiku(dok) });
+  const bajtovi = a3 ? await uA3(a4) : a4;
   const url = URL.createObjectURL(new Blob([bajtovi as BlobPart], { type: "application/pdf" }));
   const a = document.createElement("a");
   a.href = url; a.download = imeDatoteke;

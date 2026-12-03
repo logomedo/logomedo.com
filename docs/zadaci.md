@@ -529,6 +529,19 @@ praznim mjestima stoji okomito centrirano. `3x4` je stari raspored (12 po strani
 broj) i zadan je svim listićima spremljenim prije, da se ispis postojećih ne promijeni. Na
 stranicu i dalje stane najviše 12 kartica. „Složi automatski” sad poštuje broj kartica (1–12).
 
+**Abeceda / slovarica (3. 12. 2026., Anita)**: listić sa `slovarica: true`, gumb „Abeceda (slovarica)”
+na kartici Radni listić u Predlošcima (`nacin=slovarica`, naslov „Abeceda”). Kartica ima `slovo`
+(A … Ž iz `ABECEDA`, dvoslovi su jedno slovo); `slozSlovaricu` za svako slovo uzme nasumičnu riječ
+sa slikom koja počinje tim glasom (`prviGlas`), a slovo bez takve riječi ostaje prazna kartica. Tema
+(Božić…) je izbor slika: birač u kartici prvo nudi riječi s tim glasom („Počinje glasom X”), a nova
+riječ ide kroz „+ Dodaj riječ” u biraču. Upozorenje kad riječ ne počinje slovom kartice. Na papiru
+(`rasporedSlovarice`, isti za PDF i HTML): 30 slova na jednoj A4, 5 × 6 kartica, slovo veliko i malo
+u boji (`BOJE_SLOVARICE`, Andika) lijevo, slika desno, riječ dolje, bez crte „Ime”. U prosincu 2026.
+katalog ima sliku za svih 30 slova (najmanje E i NJ, po 2).
+
+**PDF za A3 (3. 12. 2026.)**: gumb „PDF za A3” u Ispisu (sve vrste): isti A4 PDF, svaka stranica
+uvećana √2 puta na A3 (`uA3` u ispis-pdf.ts; A3 je točno A4 × √2), slike se dohvaćaju √2 puta veće.
+
 ### `slogovi`: dugačke i kratke riječi, slogovna analiza (9. 11. 2026.)
 
 Prvi predložak za artikulaciju (podpodručje „Slogovi”, migracija 0025). Jedna vrsta, dva načina
