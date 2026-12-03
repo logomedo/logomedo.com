@@ -760,8 +760,13 @@ riječi („3 – 12”, `brojeviGlasova` u `listic-glas.ts`); prazan izbor = bi
 Tri mjesta: **Katalog** (stranica glasa, `?n=3,4`, oznaka „N glasa” na kartici), **„Po glasovima…”** (polje
 `glasova`; `nacrt.ts` filtrira riječi prije slaganja i dopiše „riječi od 3 glasa” u naslov; uparivanje,
 povezivanje i uljez pamte ga u `po_glasovima.glasova` za „Složi automatski”) i **birač slike** u uredniku
-(čipovi „Broj glasova”, izbor ostaje dok je urednik otvoren). Po slogovima kasnije: rastavljanje na slogove
-još ne valja u svim riječima (Anita).
+(čipovi „Broj glasova”, izbor ostaje dok je urednik otvoren).
+
+**Broj slogova (3. 12. 2026., Anita)** radi isto, na istim mjestima: `brojSlogova` (IJE jedan slog, slogotvorno
+R se broji), `uBrojuSlogova`/`brojeviSlogova` u `listic-glas.ts`, Katalog `?s=2,3` i oznaka „N sloga” na kartici,
+polje `slogova` u „Po glasovima…” (`po_glasovima.slogova`, naslov „riječi od 2 sloga i 5 glasova”,
+`opisBrojaSlogova`), čipovi „Broj slogova” u biraču. Broj ne ovisi o tome gdje je granica sloga (BRA-ŠNO /
+BRAŠ-NO); dvojbene granice Anita provjerava u artifactu (vidi „Prvi slog”, dopuna 2. 12.).
 
 Izrazi od više riječi (ČAROBNI ŠTAPIĆ, LUK-STRIJELA, MORSKI PAS, KAMP KUĆICA na produkciji 2. 12. 2026.) idu
 **samo u radni listić** (Anita, artikulacija): `slozi` ih izbaci za sve druge vrste, birač slike ih ne nudi,

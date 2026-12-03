@@ -25,10 +25,26 @@ export const jeIzraz = (rijec: string) => /[\s-]/.test(rijec.trim());
 export const uBrojuGlasova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || (!jeIzraz(rijec) && odabrani.includes(brojGlasova(rijec)));
 /** Brojevi glasova koji postoje među riječima, s brojem riječi: [[2, 4], [3, 12], …], rastuće. */
 export function brojeviGlasova(rijeci: readonly { rijec: string }[]): [number, number][] {
+  return brojevi(rijeci, brojGlasova);
+}
+/**
+ * Broj slogova u riječi (3. 12. 2026., Anita): `brojSlogova` (IJE je jedan slog, slogotvorno R se broji).
+ * Ne ovisi o tome gdje je granica sloga (BRA-ŠNO / BRAŠ-NO). Isto kao broj glasova: točan broj, samo brojevi
+ * koji postoje, prazan izbor = bilo koja duljina, izraz od više riječi nema broj.
+ */
+export const uBrojuSlogova = (rijec: string, odabrani: readonly number[]) => !odabrani.length || (!jeIzraz(rijec) && odabrani.includes(brojSlogova(rijec)));
+export function brojeviSlogova(rijeci: readonly { rijec: string }[]): [number, number][] {
+  return brojevi(rijeci, brojSlogova);
+}
+function brojevi(rijeci: readonly { rijec: string }[], izbroji: (r: string) => number): [number, number][] {
   const m = new Map<number, number>();
-  for (const r of rijeci) { const n = jeIzraz(r.rijec) ? 0 : brojGlasova(r.rijec); if (n) m.set(n, (m.get(n) ?? 0) + 1); }
+  for (const r of rijeci) { const n = jeIzraz(r.rijec) ? 0 : izbroji(r.rijec); if (n) m.set(n, (m.get(n) ?? 0) + 1); }
   return [...m].sort((a, b) => a[0] - b[0]);
 }
+/** „sloga” / „slogova” uz broj („od 2 sloga”, „od 5 slogova”). */
+export const slogaUz = (n: number) => (n % 10 >= 1 && n % 10 <= 4 && (n % 100 < 11 || n % 100 > 14) ? "sloga" : "slogova");
+/** Naziv uz broj u nominativu: „1 slog”, „3 sloga”, „5 slogova” (isto za glas). */
+export const nazivUz = (n: number, jedan: "glas" | "slog") => (n % 10 === 1 && n % 100 !== 11 ? jedan : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? jedan + "a" : jedan + "ova");
 /** „glas” / „glasa” / „glasova” uz broj („od 3 glasa”, „od 5 glasova”). */
 export const glasaUz = (n: number) => (n % 10 >= 1 && n % 10 <= 4 && (n % 100 < 11 || n % 100 > 14) ? "glasa" : "glasova");
 /** „riječi od 3 i 4 glasa” za naslov zadatka. */
@@ -36,6 +52,13 @@ export function opisBrojaGlasova(odabrani: readonly number[]): string {
   if (!odabrani.length) return "";
   const o = [...odabrani].sort((a, b) => a - b);
   return `riječi od ${o.length > 1 ? `${o.slice(0, -1).join(", ")} i ${o.at(-1)}` : o[0]} ${glasaUz(o.at(-1)!)}`;
+}
+/** „riječi od 2 i 3 sloga”; uz broj glasova: „riječi od 2 sloga i 5 glasova”. */
+export function opisBrojaSlogova(slogova: readonly number[], glasova: readonly number[] = []): string {
+  if (!slogova.length) return opisBrojaGlasova(glasova);
+  const o = [...slogova].sort((a, b) => a - b);
+  const sl = `${o.length > 1 ? `${o.slice(0, -1).join(", ")} i ${o.at(-1)}` : o[0]} ${slogaUz(o.at(-1)!)}`;
+  return `riječi od ${sl}${glasova.length ? ` i ${opisBrojaGlasova(glasova).replace(/^riječi od /, "")}` : ""}`;
 }
 
 export interface FiltarListica { glasovi: number[]; pozicija: string; bez: string[]; uz?: string[] }

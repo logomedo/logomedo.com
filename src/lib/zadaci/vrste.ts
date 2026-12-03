@@ -62,8 +62,8 @@ export function rasporedListica(n: number, raspored: RasporedListica | undefined
  * Glasovi odabrani pri izradi (predložak „po glasovima”): editor ih nudi prve pri biranju slike i po njima
  * slaže „Složi automatski”. `glasovi` su id-jevi glasova, `oznake` njihova slova (za natpis), `bez` isključeni glasovi.
  */
-/** `glasova`: samo riječi s tim (točnim) brojem glasova (listic-glas.ts `uBrojuGlasova`). */
-export interface GlasoviZadatka { glasovi: number[]; oznake: string[]; pozicija: string; bez: string[]; glasova?: number[] }
+/** `glasova` / `slogova`: samo riječi s tim (točnim) brojem glasova / slogova (listic-glas.ts `uBrojuGlasova`, `uBrojuSlogova`). */
+export interface GlasoviZadatka { glasovi: number[]; oznake: string[]; pozicija: string; bez: string[]; glasova?: number[]; slogova?: number[] }
 export interface Odabir { odnos: Odnos; po_glasovima?: GlasoviZadatka; stavke: { zadana: Id; ponudeno: Id[]; tocno: number }[] }
 /** `desno_redoslijed[k]` = indeks para čija je desna slika na k-tom mjestu desnog stupca. */
 export interface Povezivanje { odnos: Odnos; po_glasovima?: GlasoviZadatka; parovi: { lijevo: Id; desno: Id }[]; desno_redoslijed: number[] }

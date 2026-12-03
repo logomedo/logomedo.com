@@ -6,7 +6,7 @@
 
 import { obrisiNacrt, zapisiNacrt } from "./nacrti";
 import { brojSlogova, izvediRimu } from "./rima.ts";
-import { brojeviGlasova, ciljeviGlasova, glasaUz, naslovListica, odgovara, redovaZaGlasove, uBrojuGlasova, type RijecGlasova, type VrstaOdnosa } from "./listic-glas.ts";
+import { brojeviGlasova, ciljeviGlasova, glasaUz, naslovListica, odgovara, redovaZaGlasove, uBrojuGlasova, type RijecGlasova, type VrstaOdnosa, brojeviSlogova, slogaUz, uBrojuSlogova } from "./listic-glas.ts";
 import { jeZadanaUputa, ODNOSI, odnosiZa, oznakaKljuca, uOdnosu, type Odnos } from "./odnosi.ts";
 import {
   BROJ_STAVKI, brojStavki, brojUZadatku, odnosOd, provjeri, rijeciU, zadanaUputa, slikaUStilu, slozi, slozRed, tocnaPolja, izmjenaCss, VRSTE, IZMJENE, PONUDENIH, U_REDU, MAX_GUMBA, MAX_REDOVA, POLJA_MIN, POLJA_MAX, UPUTE_PERCEPCIJE,
@@ -146,6 +146,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   dodaj(korijen, dlg);
   // Broj glasova u riječi (1–2, 3, 4, 5, 6+): izbor ostaje između otvaranja birača; zadano iz „Po glasovima…”.
   let biracGlasova: number[] = [...(poGlasovima()?.glasova ?? [])];
+  let biracSlogova: number[] = [...(poGlasovima()?.slogova ?? [])];
   function biraj(trenutna: number | null, uzor: number | null, nacin: "rima" | "ne-rima" | null, gotovo: (id: number | null) => void) {
     let filtar: "sve" | "rima" | "ne-rima" = nacin ?? "sve";
     let samoSlika = false;
@@ -179,6 +180,11 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
             type: "button", class: `z-cip${biracGlasova.includes(n) ? " on" : ""}`, title: `${koliko_} riječi od ${n} ${glasaUz(n)}`,
             onclick: () => { biracGlasova = biracGlasova.includes(n) ? biracGlasova.filter((x) => x !== n) : [...biracGlasova, n]; koliko = KORAK; crtaj(); },
           }, `${n} – ${koliko_}`))),
+        znakovi ? null : h("span", { class: "z-filtri-glasova" }, h("span", { class: "sitno blijedo" }, "Broj slogova:"),
+          ...brojeviSlogova(p.rijeci.filter((r) => !r.znak && (!samoJedne || jednaRijec(r.rijec)))).map(([n, koliko_]) => h("button", {
+            type: "button", class: `z-cip${biracSlogova.includes(n) ? " on" : ""}`, title: `${koliko_} riječi od ${n} ${slogaUz(n)}`,
+            onclick: () => { biracSlogova = biracSlogova.includes(n) ? biracSlogova.filter((x) => x !== n) : [...biracSlogova, n]; koliko = KORAK; crtaj(); },
+          }, `${n} – ${koliko_}`))),
       );
       if (znakovi) {
         // Znak se traži točno (b nije B), a mreža ide redom: velika, mala, brojke.
@@ -196,7 +202,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
       const svi = p.rijeci.filter((r) => !r.znak && (!samoJedne || jednaRijec(r.rijec)) &&
         (!q || (rima ? r.rima?.endsWith(rima) : r.rijec.toLocaleLowerCase("hr").includes(q))) &&
         (!samoSlika || r.slika) &&
-        uBrojuGlasova(r.rijec, biracGlasova) &&
+        uBrojuGlasova(r.rijec, biracGlasova) && uBrojuSlogova(r.rijec, biracSlogova) &&
         (!poGlasu || odgovara(sGlasovima(r), pg!)) &&
         (!u || filtar === "sve" || (filtar === "rima" ? uOdnosu(odnos(), u, r) || (odnos() === "ista_rijec" && r.id === izvorni(u.id)) : !uOdnosu(odnos(), u, r) && r.id !== izvorni(u.id))));
       const pozicija = lista.scrollTop;
@@ -733,7 +739,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     } else if (pg) {
       // Po glasovima zadatka: bez isključenih glasova, red po red redom po odabranim glasovima.
       const ciljevi = ciljeviGlasova(pg).map((c) => (r: RijecZadatka) => c(sGlasovima(r)));
-      const izvor = zaGenerator(p.rijeci).filter((r) => odgovara(sGlasovima(r), { glasovi: [], pozicija: "", bez: pg.bez }) && uBrojuGlasova(r.rijec, pg.glasova ?? []));
+      const izvor = zaGenerator(p.rijeci).filter((r) => odgovara(sGlasovima(r), { glasovi: [], pozicija: "", bez: pg.bez }) && uBrojuGlasova(r.rijec, pg.glasova ?? []) && uBrojuSlogova(r.rijec, pg.slogova ?? []));
       sadrzaj = slozi(vrsta, izvor, { ...postavke, stavki, nacin: odnosOd(prije), ciljevi: ciljevi.length ? ciljevi : undefined, znakovi: p.rijeci.filter((r) => r.znak) });
       (sadrzaj as Odabir).po_glasovima = pg;
     } else sadrzaj = slozi(vrsta, zaGenerator(p.rijeci), { ...postavke, stavki, nacin: VRSTE[vrsta].odnos ? odnosOd(prije) : undefined, znakovi: p.rijeci.filter((r) => r.znak) });

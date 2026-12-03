@@ -1,7 +1,7 @@
 ---
 import AdminOkvir from "../../components/AdminOkvir.astro";
 import { logopedskiMod, podrucja as svaPodrucja, zaListic } from "../../lib/zadaci/baza";
-import { BROJEVI_LISTICA, brojeviGlasova, jePoGlasovima, ZADANO_SLIKA } from "../../lib/zadaci/listic-glas";
+import { BROJEVI_LISTICA, brojeviGlasova, brojeviSlogova, jePoGlasovima, ZADANO_SLIKA } from "../../lib/zadaci/listic-glas";
 import { ODNOSI, ODNOSI_POPIS, odnosiZa, type Odnos } from "../../lib/zadaci/odnosi";
 import { PODJELE, poPodjeli, type Podjela } from "../../lib/podjele-glasova";
 import { ABECEDA, BROJ_STAVKI, PRAVILA_RAZVRSTAVANJA, VRSTE, type PraviloRazvrstavanja, type Vrsta } from "../../lib/zadaci/vrste";
@@ -144,6 +144,12 @@ const shema: Record<Vrsta, string> = {
             {brojeviGlasova(listic.rijeci).map(([n, k]) => <label class="cip"><input type="checkbox" name="glasova" value={n} /><span>{n} – {k}</span></label>)}
           </div>
         </fieldset>
+        <fieldset data-za="listic slogovi odabir povezivanje uljez prvi_glas pozicija_glasa">
+          <legend>Broj slogova u riječi <span class="blijedo">(broj slogova – koliko riječi; bez odabira bilo koja duljina)</span></legend>
+          <div class="cipovi">
+            {brojeviSlogova(listic.rijeci).map(([n, k]) => <label class="cip"><input type="checkbox" name="slogova" value={n} /><span>{n} – {k}</span></label>)}
+          </div>
+        </fieldset>
         <fieldset data-za="listic slogovi odabir povezivanje uljez">
           <legend>Bez glasova <span class="blijedo">(nijedna riječ ih nema nigdje)</span></legend>
           <div class="cipovi">
@@ -180,7 +186,7 @@ const shema: Record<Vrsta, string> = {
 <script>
   // „Po glasovima…”: isti dijalog za sve predloške koji ga imaju; vidljiva su polja te vrste (`data-za`),
   // a ispod piše koliko će građe biti (isto pravilo kao poslužitelj).
-  import { brojSlika, moguce, naslovListica, poPozicijama, poPrvomGlasu, rasporedOdnosa, uBrojuGlasova, type RijecGlasova, type VrstaPoGlasovima } from "../../lib/zadaci/listic-glas";
+  import { brojSlika, moguce, naslovListica, poPozicijama, poPrvomGlasu, rasporedOdnosa, uBrojuGlasova, uBrojuSlogova, type RijecGlasova, type VrstaPoGlasovima } from "../../lib/zadaci/listic-glas";
   import { ABECEDA, brojStavki, KOJE_SLOVO_MAX, MAX_KARTICA_LISTICA } from "../../lib/zadaci/vrste";
   import { PODJELE, poPodjeli, type Podjela } from "../../lib/podjele-glasova";
   import { ODNOSI, type Odnos } from "../../lib/zadaci/odnosi";
@@ -208,7 +214,8 @@ const shema: Record<Vrsta, string> = {
     const osvjezi = () => {
       const duljine = odabrani("glasova").map((x) => Number(x.value));
       // Izrazi (ČAROBNI ŠTAPIĆ) samo za radni listić.
-      rijeci = sveRijeci.filter((r) => uBrojuGlasova(r.rijec, duljine) && (vrsta === "listic" || !/[\s-]/.test(r.rijec.trim())));
+      const slogova = odabrani("slogova").map((x) => Number(x.value));
+      rijeci = sveRijeci.filter((r) => uBrojuGlasova(r.rijec, duljine) && uBrojuSlogova(r.rijec, slogova) && (vrsta === "listic" || !/[\s-]/.test(r.rijec.trim())));
       const g = odabrani("glas"), bez = odabrani("bez").map((x) => x.value);
       const oznake = g.map((x) => x.nextElementSibling!.textContent!);
       poz.disabled = !g.length || vrsta === "prvi_glas" || vrsta === "koje_slovo" || vrsta === "pozicija_glasa";

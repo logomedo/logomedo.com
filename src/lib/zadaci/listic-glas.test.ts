@@ -101,3 +101,14 @@ test("broj glasova: LJ/NJ/DŽ jedan glas, točan broj, popis postojećih s broje
   assert.equal(opisBrojaGlasova([4, 3]), "riječi od 3 i 4 glasa");
   assert.equal(opisBrojaGlasova([5]), "riječi od 5 glasova");
 });
+
+test("broj slogova: točan broj, izraz nema broj, opis za naslov", async () => {
+  const { brojeviSlogova, uBrojuSlogova, opisBrojaSlogova, nazivUz } = await import("./listic-glas.ts");
+  assert.ok(uBrojuSlogova("brašno", [2]) && uBrojuSlogova("ručnik", [2]) && uBrojuSlogova("rijeka", [2]) && uBrojuSlogova("krtica", [3]));
+  assert.ok(!uBrojuSlogova("lopata", [2]) && !uBrojuSlogova("čarobni štapić", [4]) && uBrojuSlogova("čarobni štapić", []));
+  assert.deepEqual(brojeviSlogova([{ rijec: "lav" }, { rijec: "mama" }, { rijec: "maca" }, { rijec: "luk-strijela" }]), [[1, 1], [2, 2]]);
+  assert.equal(opisBrojaSlogova([2, 3]), "riječi od 2 i 3 sloga");
+  assert.equal(opisBrojaSlogova([2], [5]), "riječi od 2 sloga i 5 glasova");
+  assert.equal(opisBrojaSlogova([], [4]), "riječi od 4 glasa");
+  assert.deepEqual([1, 2, 5, 11, 21, 22].map((n) => nazivUz(n, "slog")), ["slog", "sloga", "slogova", "slogova", "slog", "sloga"]);
+});
