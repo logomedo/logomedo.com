@@ -8,6 +8,7 @@ import { izmjenaCss, UPUTE_POZICIJE, UPUTE_PRVOG_GLASA, BOJE_DULJINE, jeDuga, ty
 import { iskocenoSlovo, koloSlova, znackaSlova } from "./kolo-slova.ts";
 import { kljucZvuka } from "./zvukovi-tekst.ts";
 import { mapaRijeci } from "./zadaci/napisano.ts";
+import { kljuc } from "./zadaci/odnosi.ts";
 import { spremnikSvg } from "./spremnici.ts";
 import { BOJE_SLOVA, kljucGlasa, POZICIJE, prikazSlova, razbaci, type Pozicija } from "./zadaci/slusanje.ts";
 
@@ -16,7 +17,7 @@ interface Podaci {
   /** Poruka kad nema nijednog ekrana (admin pregled listića). */
   prazno?: string;
   zadaci: ZadatakZaIgru[];
-  rijeci: { id: number; rijec: string; slika: string | null; znak?: boolean }[];
+  rijeci: { id: number; rijec: string; rima?: string | null; slika: string | null; znak?: boolean }[];
   pozadine?: PozadinaPrikaz[];
   /** Rečenica na kraju (iz teme). */
   kraj?: string;
@@ -377,6 +378,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     svg.classList.add("crte");
     // Broj parova određuje veličinu kartica (CSS --n), da i 6–8 parova stane u visinu ekrana.
     const platno = h("div", { class: "povezi", style: `--n:${Math.max(4, s.parovi.length)}` });
+    const kljucOd = (id: number | null) => { const r = id === null ? null : rijeci.get(id); return r ? kljuc(s.odnos, { id: r.id, rijec: r.rijec, rima: r.rima }) : null; };
+    const uParu = (l: number | null, d: number | null) => { const a = kljucOd(l); return !!a && a === kljucOd(d); };
 
     const lijevi: HTMLElement[] = s.parovi.map((par, i) => kartica(par.lijevo, () => {
       if (spojevi.some((x) => x.l === i)) return;
@@ -387,7 +390,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const desni: HTMLElement[] = s.desno_redoslijed.map((pi, k) => kartica(s.parovi[pi].desno, (el) => {
       if (spojevi.some((x) => x.d === k)) return;
       if (odabran === null) { govori(ime(s.parovi[pi].desno)); return; }
-      if (pi !== odabran) { tresi(el); return; }
+      // Priznaje se svaki par u odnosu, ne samo zadani (Anita 3. 12. 2026.: MASLINA – MADRAC, a zadan je
+      // MASLINA – MOBITEL). Lijevo i desno imaju iste ključeve, pa se ostali parovi uvijek mogu dovršiti.
+      if (pi !== odabran && !uParu(s.parovi[odabran].lijevo, s.parovi[pi].desno)) { tresi(el); return; }
       spojevi.push({ l: odabran, d: k });
       lijevi[odabran].classList.remove("odabrana");
       lijevi[odabran].classList.add("tocno", "spojena"); el.classList.add("tocno", "spojena");
