@@ -419,8 +419,8 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   .a4-legenda { display: flex; justify-content: center; gap: 14mm; margin-bottom: 7mm; font-size: 14pt; font-weight: 800; }
   .a4-legenda span { display: flex; align-items: center; gap: 3mm; }
   .a4-krug-boje { display: inline-block; box-sizing: border-box; width: 9mm; height: 9mm; border-radius: 50%; border: 1.8mm solid var(--b); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .a4-slogovi-mreza { display: grid; grid-template-columns: repeat(4, var(--s, 38mm)); gap: 7mm 5mm; justify-content: center; }
-  .a4-slogovi.analiza .a4-slogovi-mreza { grid-template-columns: repeat(3, var(--s, 46mm)); gap: 8mm 10mm; }
+  .a4-slogovi-mreza { display: grid; grid-template-columns: repeat(4, var(--s, 38mm)); gap: 6mm; justify-content: center; }
+  .a4-slogovi.s-krugovima .a4-slogovi-mreza { grid-template-columns: repeat(3, var(--s, 46mm)); gap: 9mm; }
   .a4-krugovi { display: grid; justify-content: center; gap: 2.5mm; margin-top: 3mm; }
   .a4-krugovi i { width: min(8mm, calc((36mm - (var(--k) - 1) * 2.5mm) / var(--k))); aspect-ratio: 1; border: 2px solid #000; border-radius: 50%; }
   /* Razvrstavanje: isto kao PDF (model.ts rasporedRazvrstavanja): mreža 8 mm, pojas za crte 32 mm, spremnici 14 mm razmaka. */

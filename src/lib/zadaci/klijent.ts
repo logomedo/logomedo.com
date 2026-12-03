@@ -950,7 +950,11 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     if (vrsta === "slogovi") {
       const s = sadrzaj as Slogovi;
       const slike = ind ? izbor(s.slike, ind) : s.slike.filter((x) => x.rijec_id !== null);
-      return h("div", { class: `a4-slogovi ${s.nacin}`, style: velicina ? `--s:${mm(velicina)}` : undefined },
+      // Kao PDF (ispis-pdf.ts): s krugovima 3 stupca s razmakom 9 mm, slika najviše 46 mm i uža od prostora unutar
+      // okvira (3. 12. 2026.: s okvirom su 4 stupca od 38 mm izlazila preko ruba).
+      const W = prostorListica(true)[0], sKrug = s.nacin !== "duljina";
+      const v = velicina ?? (sKrug ? Math.min(46, (W - 2 * 9) / 3) : Math.min(44, (W - 3 * 6) / 4));
+      return h("div", { class: `a4-slogovi ${s.nacin}${sKrug ? " s-krugovima" : ""}`, style: `--s:${mm(v)}` },
         s.nacin === "duljina" ? h("div", { class: "a4-legenda" }, ...(["duga", "kratka"] as const).map((k) => h("span", { style: `--b:${BOJE_DULJINE[k].boja}` }, h("i", { class: "a4-krug-boje" }), BOJE_DULJINE[k].naziv))) : null,
         h("div", { class: "a4-slogovi-mreza" }, ...slike.map((x) => h("div", { class: "a4-izbor" }, slika(x.rijec_id, "", sRijecima),
           s.nacin !== "duljina" ? kruzici(s.krugova, 0, "a4-krugovi") : null))));
