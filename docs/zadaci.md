@@ -543,6 +543,9 @@ katalog ima sliku za svih 30 slova (najmanje E i NJ, po 2).
 velika / Samo mala” (`oblik_slova`, „oba” se ne sprema) i „Boja slova: Šarena / jedna od ponuđenih
 (`JEDNE_BOJE_SLOVA`, i crna) / Druga…” (birač boje; `boja_slova` #rrggbb, šarena se ne sprema). Jedno
 slovo stoji okomito na sredini mjesta za oba (`obliciSlova`, PDF i HTML isto). „Složi automatski” ih čuva.
+„Riječ ispod slike: Da / Ne, veća slika” (`bez_rijeci`): riječ ostaje u sadržaju, ali se ne piše.
+`rasporedSlovarice` od tada bira broj stupaca (1–6) s najvećom slikom: 30 slova s riječima 5 × 6 (slika
+~20 mm), bez riječi 4 × 8 (~25 mm, slovo manje); 12 slova 3 × 4 (~40 mm umjesto ~27).
 
 **PDF za A3 (3. 12. 2026.)**: gumb „PDF za A3” u Ispisu (sve vrste): isti A4 PDF, svaka stranica
 uvećana √2 puta na A3 (`uA3` u ispis-pdf.ts; A3 je točno A4 × √2), slike se dohvaćaju √2 puta veće.

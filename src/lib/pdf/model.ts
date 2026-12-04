@@ -214,7 +214,7 @@ export function straniceZadatka(vrsta: Vrsta, s: Sadrzaj, rijeci: Map<number, Ri
     // Slovarica: slovo ide na papir i bez slike (logoped je dopiše ili nacrta), sva slova na jednoj stranici.
     const kartice = l.kartice.map((k, i) => ({ k, i })).filter(({ k }) => k.slovo || k.rijec_id || k.tekst);
     return komadi(kartice, SLOVARICA_PO_STRANICI).map((d) => ({
-      tijelo: { vrsta: "listic", slovarica: true, znak: true, ...(l.oblik_slova ? { oblik: l.oblik_slova } : {}), ...(l.boja_slova ? { boja: l.boja_slova } : {}), kartice: d.map(({ k }) => ({ slika: k.rijec_id ? { ...sl(k.rijec_id), natpis: "" } : null, tekst: k.tekst, ...(k.slovo ? { slovo: k.slovo } : {}) })) },
+      tijelo: { vrsta: "listic", slovarica: true, znak: true, ...(l.oblik_slova ? { oblik: l.oblik_slova } : {}), ...(l.boja_slova ? { boja: l.boja_slova } : {}), kartice: d.map(({ k }) => ({ slika: k.rijec_id ? { ...sl(k.rijec_id), natpis: "" } : null, tekst: l.bez_rijeci ? "" : k.tekst, ...(k.slovo ? { slovo: k.slovo } : {}) })) },
       indeksi: d.map((x) => x.i),
     }));
   }
@@ -305,7 +305,7 @@ export function najmanjaSlika(t: TijeloPdf, W: number, H: number): number {
     const redKrugova = t.krugova * 10.5 - 2.5 <= 46 ? 1 : 2, kr = t.krugova ? (redKrugova === 1 ? 12 : 21) : 0, g = t.krugova ? 9 : 6;
     return Math.min((W - (st - 1) * g) / st, (H - (t.legenda ? 14 : 0) - (red - 1) * g) / red - nat(t.slike) - kr, t.krugova ? 46 : 44);
   }
-  if (t.slovarica) return rasporedSlovarice(t.kartice.length, W, H).s;
+  if (t.slovarica) return rasporedSlovarice(t.kartice.length, W, H, t.kartice.some((k) => k.tekst)).s;
   const g = 7, tekst = t.kartice.some((k) => k.tekst) ? 9 : 0;
   const r = rasporedListica(t.kartice.length, t.raspored, W, H, g, tekst);
   return Math.min(r.s, (W - (r.stupaca - 1) * g) / r.stupaca);

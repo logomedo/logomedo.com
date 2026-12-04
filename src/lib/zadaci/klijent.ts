@@ -727,8 +727,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const slovarica = vrsta === "listic" && (prije as Listic).slovarica;
     if (slovarica) {
       const slova = (prije as Listic).kartice.flatMap((k) => (k.slovo ? [k.slovo] : []));
-      const { oblik_slova, boja_slova } = prije as Listic;
-      sadrzaj = { ...slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA), ...(oblik_slova ? { oblik_slova } : {}), ...(boja_slova ? { boja_slova } : {}) };
+      const { oblik_slova, boja_slova, bez_rijeci } = prije as Listic;
+      sadrzaj = { ...slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA), ...(oblik_slova ? { oblik_slova } : {}), ...(boja_slova ? { boja_slova } : {}), ...(bez_rijeci ? { bez_rijeci } : {}) };
     } else if (vrsta === "slogovi") sadrzaj = slozSlogove((prije as Slogovi).nacin, zaGenerator(p.rijeci), stavki, (prije as Slogovi).krugova);
     else if (vrsta === "koje_slovo") {
       // Isti broj slova i velika/mala; glasovi nasumični, a po glasovima zadatka odabrani (jedni drugima ometači).
@@ -905,6 +905,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
         h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Slova:"),
           ...OBLICI_SLOVA.map((o) => h("button", { type: "button", class: `z-cip${(s.oblik_slova ?? "oba") === o.kljuc ? " on" : ""}`,
             onclick: () => { if (o.kljuc === "oba") delete s.oblik_slova; else s.oblik_slova = o.kljuc; oznaci(); osvjezi(); } }, o.naziv))),
+        h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Riječ ispod slike:"),
+          ...([[false, "Da"], [true, "Ne, veća slika"]] as const).map(([bez, t]) => h("button", { type: "button", class: `z-cip${!!s.bez_rijeci === bez ? " on" : ""}`,
+            onclick: () => { if (bez) s.bez_rijeci = true; else delete s.bez_rijeci; oznaci(); osvjezi(); } }, t))),
         h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Boja slova:"),
           h("button", { type: "button", class: `z-cip${s.boja_slova ? "" : " on"}`, onclick: () => { delete s.boja_slova; oznaci(); osvjezi(); } },
             ...[0, 1, 2, 3].map((i) => h("span", { class: "z-boja-tocka", style: `background:${bojaSlova(i)}` })), " Šarena"),
@@ -961,7 +964,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   function slovaricaMreza(s: Listic, a4: boolean, dio?: Listic["kartice"], prva = true) {
     const kartice = (dio ?? s.kartice).filter((k) => k.slovo || k.rijec_id || k.tekst);
     const o = podrucjeOkvira(okvirZaIspis());
-    const m = rasporedSlovarice(kartice.length, o.D - o.L, o.dno - o.vrh - (prva ? 19 + (uputa ? 8 : 0) : 8));
+    // Riječi kao PDF (model.ts): bez njih, ili kad nijedna kartica nema riječ, slika je veća.
+    const rijeci = !s.bez_rijeci && kartice.some((k) => k.tekst);
+    const m = rasporedSlovarice(kartice.length, o.D - o.L, o.dno - o.vrh - (prva ? 19 + (uputa ? 8 : 0) : 8), rijeci);
     const stil = a4
       ? `grid-template-columns:repeat(${m.stupaca},${mm(m.w)});grid-auto-rows:${mm(m.h)};gap:${mm(m.g)};justify-content:center;align-content:center;flex:1;--s:${mm(m.s)};--sy:${mm(m.sy)};--t:${mm(m.tekst)};--v:${mm(m.v)}${prva ? "" : ";margin-top:8mm"}`
       : undefined;
@@ -970,7 +975,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
       h("figure", {},
         k.rijec_id ? h("div", { class: "z-slovarica-slika" }, slika(k.rijec_id, "", false)) : null,
         k.slovo ? h("b", { class: `z-slovarica-slovo${s.oblik_slova && s.oblik_slova !== "oba" ? " jedno" : ""}`, style: `color:${bojaSlova(i, s.boja_slova)}${k.slovo.length > 1 ? `;--m:${DVOSLOV}` : ""}` }, ...obliciSlova(k.slovo, s.oblik_slova).map((o) => h("span", {}, o))) : null,
-        h("figcaption", {}, k.tekst))));
+        rijeci ? h("figcaption", {}, k.tekst) : null)));
   }
 
   // ---------- Pogled: Ispis (A4) ----------

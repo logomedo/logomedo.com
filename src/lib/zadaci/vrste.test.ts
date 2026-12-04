@@ -528,4 +528,10 @@ test("slovarica: slovo po kartici, riječ počinje tim glasom, provjera i normal
   const ras = rasporedSlovarice(30, 180, 230);
   assert.equal(ras.stupaca, 5); assert.equal(ras.redova, 6);
   assert.ok(ras.s > 20 && ras.s + ras.v * 1.1 + 4 <= ras.w + 1e-9 && 6 * ras.h + 5 * ras.g <= 230 + 1e-9);
+  // Bez riječi ispod slike (4. 12. 2026.): mreža s većom slikom, i dalje unutar stranice.
+  const bez = rasporedSlovarice(30, 180, 244, false);
+  assert.equal(bez.tekst, 0);
+  assert.ok(bez.s > rasporedSlovarice(30, 180, 244).s + 3);
+  assert.ok(bez.stupaca * bez.w + (bez.stupaca - 1) * bez.g <= 180 + 1e-9 && bez.redova * bez.h + (bez.redova - 1) * bez.g <= 244 + 1e-9);
+  assert.equal((normaliziraj("listic", { slovarica: true, bez_rijeci: true, kartice: [] }) as any).bez_rijeci, true);
 });

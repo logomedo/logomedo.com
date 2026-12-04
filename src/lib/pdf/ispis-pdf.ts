@@ -452,7 +452,7 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
     if (t.vrsta === "listic" && t.slovarica) {
       // Slovarica (vrste.ts rasporedSlovarice): kartica s rubom, slovo lijevo, slika desno, riječ dolje.
       // Slovo se crta poslije slike, pa dvoslov (DŽ) koji zađe u sliku ne prekrije njezina bijela podloga.
-      const r = rasporedSlovarice(t.kartice.length, W, H);
+      const r = rasporedSlovarice(t.kartice.length, W, H, t.kartice.some((k) => k.tekst));
       const y0 = vrh + Math.max(0, (H - r.redova * r.h - (r.redova - 1) * r.g) / 2);
       for (const [i, k] of t.kartice.entries()) {
         const x = L + (i % r.stupaca) * (r.w + r.g), y = y0 + Math.floor(i / r.stupaca) * (r.h + r.g);

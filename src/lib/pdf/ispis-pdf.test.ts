@@ -245,5 +245,19 @@ test("slovarica: 30 slova na jednoj A4 bez crte za ime, Andika, A3 uvećan √2"
   const d2 = dokumentZadatka({ vrsta: "listic", naslov: "Abeceda", uputa: "", sadrzaj: { slovarica: true, oblik_slova: "mala", boja_slova: "#1d6fb8", kartice } }, rijeci, true);
   const t2 = d2.stranice[0].tijelo;
   assert.ok(t2.vrsta === "listic" && t2.oblik === "mala" && t2.boja === "#1d6fb8");
+  const d3 = dokumentZadatka({ vrsta: "listic", naslov: "Abeceda", uputa: "", sadrzaj: { slovarica: true, bez_rijeci: true, kartice } }, rijeci, true);
+  const t3 = d3.stranice[0].tijelo;
+  assert.ok(t3.vrsta === "listic" && t3.kartice.every((k) => k.tekst === "") && d3.stranice.length === 1);
   assert.equal((await PDFDocument.load(await napraviPdf(d2, new Map(), { ...fontovi, znak }))).getPageCount(), 1);
+});
+
+test("andika-700.ttf: glifovi poravnati na 4 bajta (inače fontkit u PDF-u izgubi slova)", () => {
+  const b = readFileSync(new URL("../../../public/fonts/andika-700.ttf", import.meta.url));
+  const tablica = (ime: string) => { for (let i = 0; i < b.readUInt16BE(4); i++) if (b.toString("latin1", 12 + i * 16, 16 + i * 16) === ime) return { o: b.readUInt32BE(20 + i * 16), d: b.readUInt32BE(24 + i * 16) }; throw new Error(ime); };
+  const head = tablica("head"), loca = tablica("loca");
+  const dug = b.readInt16BE(head.o + 50) === 1;
+  for (let i = 0; i < loca.d / (dug ? 4 : 2); i++) {
+    const o = dug ? b.readUInt32BE(loca.o + i * 4) : b.readUInt16BE(loca.o + i * 2) * 2;
+    assert.equal(o % 4, 0, `glif ${i}`);
+  }
 });
