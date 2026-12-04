@@ -349,6 +349,11 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
     font-size: calc(var(--v-pismo, 1.9rem) * var(--m, 1)); line-height: 1.12; }
   .z-slovarica figcaption { position: absolute; left: 2px; right: 2px; bottom: 0; height: var(--t, 20%); display: flex; align-items: center; justify-content: center;
     font-weight: 800; font-size: .78rem; letter-spacing: .03em; white-space: nowrap; overflow: hidden; }
+  /* Samo veliko ili samo malo: okomito na sredini mjesta za oba (kao PDF). */
+  .z-slovarica-slovo.jedno { top: 22%; }
+  .z-boja-tocka { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; margin-right: -3px; border: 1px solid rgba(0,0,0,.15); }
+  .z-boja-cip .z-boja-tocka { width: 18px; height: 18px; margin: 0; }
+  .z-boja-cip input[type=color] { width: 22px; height: 20px; padding: 0; border: 0; background: none; vertical-align: middle; cursor: pointer; }
   .z-slovo-izbor { font-family: Andika, "Nunito Variable", sans-serif; font-size: 1.5rem; font-weight: 700; text-align: center; text-align-last: center; }
 
   /* Ispis: A4 na ekranu, samo stranica na papiru */
@@ -466,6 +471,7 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   .a4 .a4-slovarica .z-slovarica-slika { top: var(--sy); right: 1.5mm; width: var(--s); }
   /* Visina velikog slova je --v (Andika: ~0,7 em); malo slovo ispod, kao PDF. */
   .a4 .a4-slovarica .z-slovarica-slovo { top: 2mm; left: 2mm; --v-pismo: calc(var(--v) / .7); line-height: 1.08; }
+  .a4 .a4-slovarica .z-slovarica-slovo.jedno { top: calc(2mm + var(--v) * .5); }
   .a4 .a4-slovarica figcaption { height: var(--t); font-size: 10pt; color: #1a1a1a; }
   /* Listić po stranicama: svaka A4 stranica zasebno, na ekranu s razmakom, na papiru nova stranica. */
   .a4-listic, .a4-stranica { height: 297mm; overflow: hidden; }

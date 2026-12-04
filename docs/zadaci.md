@@ -539,6 +539,11 @@ riječ ide kroz „+ Dodaj riječ” u biraču. Upozorenje kad riječ ne počinj
 u boji (`BOJE_SLOVARICE`, Andika) lijevo, slika desno, riječ dolje, bez crte „Ime”. U prosincu 2026.
 katalog ima sliku za svih 30 slova (najmanje E i NJ, po 2).
 
+**Oblik i boja slova slovarice (4. 12. 2026., Anita)**: u uredniku Abecede „Slova: Velika i mala / Samo
+velika / Samo mala” (`oblik_slova`, „oba” se ne sprema) i „Boja slova: Šarena / jedna od ponuđenih
+(`JEDNE_BOJE_SLOVA`, i crna) / Druga…” (birač boje; `boja_slova` #rrggbb, šarena se ne sprema). Jedno
+slovo stoji okomito na sredini mjesta za oba (`obliciSlova`, PDF i HTML isto). „Složi automatski” ih čuva.
+
 **PDF za A3 (3. 12. 2026.)**: gumb „PDF za A3” u Ispisu (sve vrste): isti A4 PDF, svaka stranica
 uvećana √2 puta na A3 (`uA3` u ispis-pdf.ts; A3 je točno A4 × √2), slike se dohvaćaju √2 puta veće.
 

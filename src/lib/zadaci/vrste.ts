@@ -25,7 +25,19 @@ export type RasporedListica = "auto" | `${number}x${number}`;
  * `slovarica` (abeceda, 3. 12. 2026., Anita): kartica ima svoje `slovo` (A … Ž), na papiru veliko i malo
  * slovo u boji uz sliku i riječ; sva slova na jednoj A4 (`rasporedSlovarice`), PDF i za A3.
  */
-export interface Listic { kartice: { rijec_id: Id; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: boolean }
+/**
+ * `oblik_slova` (4. 12. 2026., Anita): veliko i malo (zadano), samo veliko ili samo malo; `boja_slova`: jedna
+ * boja za sva slova (#rrggbb), bez nje šarena (`BOJE_SLOVARICE` redom).
+ */
+export interface Listic { kartice: { rijec_id: Id; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: boolean; oblik_slova?: OblikSlova; boja_slova?: string }
+export type OblikSlova = "oba" | "velika" | "mala";
+export const OBLICI_SLOVA: { kljuc: OblikSlova; naziv: string }[] = [{ kljuc: "oba", naziv: "Velika i mala" }, { kljuc: "velika", naziv: "Samo velika" }, { kljuc: "mala", naziv: "Samo mala" }];
+/** Što se od slova `slovo` (veliko, npr. DŽ) piše na kartici, odozgo prema dolje. */
+export const obliciSlova = (slovo: string, oblik: OblikSlova | undefined): string[] =>
+  oblik === "velika" ? [slovo] : oblik === "mala" ? [slovo.toLocaleLowerCase("hr")] : [slovo, slovo.toLocaleLowerCase("hr")];
+/** Ponuđene jednobojne boje slova (uz šarenu i bilo koju iz birača boja). */
+export const JEDNE_BOJE_SLOVA = ["#1a1a1a", "#d62828", "#f07c00", "#2a9d8f", "#1d6fb8", "#8e44ad", "#d63a7a", "#3a8f22"];
+const jeBoja = (x: unknown): x is string => typeof x === "string" && /^#[0-9a-f]{6}$/i.test(x);
 /** Najviše kartica na jednoj A4 stranici listića s rasporedom `auto`. */
 export const LISTIC_PO_STRANICI = 12;
 /** Granice vlastite mreže (A4 uspravno: 5 × 6 daje slike od oko 3 cm). */
@@ -51,7 +63,8 @@ export const BOJE_SLOVARICE = ["#d62828", "#f07c00", "#2a9d8f", "#1d6fb8", "#8e4
 export const VISINA_SLOVA = 0.22;
 /** Dvoslov (DŽ, LJ, NJ) je manji, da ne zađe duboko u sliku. */
 export const DVOSLOV = 0.75;
-export const bojaSlova = (i: number) => BOJE_SLOVARICE[i % BOJE_SLOVARICE.length];
+/** Boja slova `i`-te kartice: zadana jedna boja, ili šarena po redu. */
+export const bojaSlova = (i: number, jedna?: string) => jedna ?? BOJE_SLOVARICE[i % BOJE_SLOVARICE.length];
 /**
  * Kartica slovarice na papiru (mm), ista za PDF i HTML ispis: mreža `stupaca` × `redova` kartica `w` × `h`
  * s razmakom `g`. Lijevo je stupac slova (veliko pa malo, visina velikog `v`), desno slika `s` × `s`
@@ -465,6 +478,8 @@ export function normaliziraj(v: Vrsta, ulaz: unknown): Sadrzaj {
         }),
         raspored: o.raspored === "auto" ? "auto" : mrezaListica(String(o.raspored)) ? (String(o.raspored) as RasporedListica) : "3x4",
         ...(slovarica ? { slovarica } : {}),
+        ...(slovarica && (o.oblik_slova === "velika" || o.oblik_slova === "mala") ? { oblik_slova: o.oblik_slova } : {}),
+        ...(slovarica && jeBoja(o.boja_slova) ? { boja_slova: String(o.boja_slova).toLowerCase() } : {}),
       };
     }
     case "odabir":

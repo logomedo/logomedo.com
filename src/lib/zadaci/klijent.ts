@@ -11,7 +11,7 @@ import { jeZadanaUputa, ODNOSI, odnosiZa, oznakaKljuca, uOdnosu, type Odnos } fr
 import {
   BROJ_STAVKI, brojStavki, brojUZadatku, odnosOd, provjeri, rijeciU, zadanaUputa, slikaUStilu, slozi, slozRed, tocnaPolja, izmjenaCss, VRSTE, IZMJENE, PONUDENIH, U_REDU, MAX_GUMBA, MAX_REDOVA, POLJA_MIN, POLJA_MAX, UPUTE_PERCEPCIJE,
   BOJE_DULJINE, DUGA_OD, izbroji, jedinica, krugovaZa, KRUGOVA_MIN, KRUGOVA_MAX, SLOGOVA_MAX, SLOGOVI_SLIKA_MAX, UPUTE_SLOGOVA, jeDuga, slozSlogove, type NacinSlogova, type Slogovi,
-  LISTIC_PO_STRANICI, MREZA_MAX, SLOVARICA_PO_STRANICI, DVOSLOV, bojaSlova, rasporedSlovarice, slozSlovaricu, MREZE_LISTICA, mrezaListica, poStraniciListica, rasporedListica, type RasporedListica,
+  LISTIC_PO_STRANICI, MREZA_MAX, SLOVARICA_PO_STRANICI, DVOSLOV, bojaSlova, obliciSlova, OBLICI_SLOVA, JEDNE_BOJE_SLOVA, rasporedSlovarice, slozSlovaricu, MREZE_LISTICA, mrezaListica, poStraniciListica, rasporedListica, type RasporedListica,
   ABECEDA, BOJE_KOLA, jednaRijec, SLIKA_MIN, SLIKA_MAX, prviGlas, slozKrug, tocneSlike, type Krug, type PrviGlas,
   KATEGORIJA_MIN, KATEGORIJA_MAX, PRAVILA_RAZVRSTAVANJA, RAZVRSTAVANJE_BROJ_MAX, RAZVRSTAVANJE_SLIKA_MAX, TEME_RAZVRSTAVANJA, kategorijaRijeci, slozRazvrstavanje, uputeRazvrstavanja,
   type PraviloRazvrstavanja, type Razvrstavanje, type TemaRazvrstavanja,
@@ -727,7 +727,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const slovarica = vrsta === "listic" && (prije as Listic).slovarica;
     if (slovarica) {
       const slova = (prije as Listic).kartice.flatMap((k) => (k.slovo ? [k.slovo] : []));
-      sadrzaj = slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA);
+      const { oblik_slova, boja_slova } = prije as Listic;
+      sadrzaj = { ...slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA), ...(oblik_slova ? { oblik_slova } : {}), ...(boja_slova ? { boja_slova } : {}) };
     } else if (vrsta === "slogovi") sadrzaj = slozSlogove((prije as Slogovi).nacin, zaGenerator(p.rijeci), stavki, (prije as Slogovi).krugova);
     else if (vrsta === "koje_slovo") {
       // Isti broj slova i velika/mala; glasovi nasumični, a po glasovima zadatka odabrani (jedni drugima ometači).
@@ -899,10 +900,21 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     return h("div", { class: "z-uredi" },
       h("div", { class: "ploha z-scena-dio" },
         h("div", { class: "z-dio-glava" }, h("b", {}, "Abeceda"), h("span", { class: "sitno blijedo" }, `${s.kartice.length} slova, ${s.kartice.length <= SLOVARICA_PO_STRANICI ? "sva na jednoj stranici A4" : `po ${SLOVARICA_PO_STRANICI} na stranici A4`} (PDF i za A3)`)),
-        h("p", { class: "sitno blijedo" }, "Za svako slovo odaberi sliku: birač prvo nudi riječi koje počinju tim glasom. Riječ koje nema u katalogu (za temu, npr. BOR, CIMET) upiši u biraču i klikni „+ Dodaj riječ”, a sliku joj napravi u Katalogu. Slovo bez slike ostaje na papiru s praznim mjestom.")),
+        h("p", { class: "sitno blijedo" }, "Za svako slovo odaberi sliku: birač prvo nudi riječi koje počinju tim glasom. Riječ koje nema u katalogu (za temu, npr. BOR, CIMET) upiši u biraču i klikni „+ Dodaj riječ”, a sliku joj napravi u Katalogu. Slovo bez slike ostaje na papiru s praznim mjestom."),
+        // Oblik i boja slova za cijelu abecedu (4. 12. 2026., Anita).
+        h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Slova:"),
+          ...OBLICI_SLOVA.map((o) => h("button", { type: "button", class: `z-cip${(s.oblik_slova ?? "oba") === o.kljuc ? " on" : ""}`,
+            onclick: () => { if (o.kljuc === "oba") delete s.oblik_slova; else s.oblik_slova = o.kljuc; oznaci(); osvjezi(); } }, o.naziv))),
+        h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Boja slova:"),
+          h("button", { type: "button", class: `z-cip${s.boja_slova ? "" : " on"}`, onclick: () => { delete s.boja_slova; oznaci(); osvjezi(); } },
+            ...[0, 1, 2, 3].map((i) => h("span", { class: "z-boja-tocka", style: `background:${bojaSlova(i)}` })), " Šarena"),
+          ...JEDNE_BOJE_SLOVA.map((b) => h("button", { type: "button", class: `z-cip z-boja-cip${s.boja_slova === b ? " on" : ""}`, title: b === "#1a1a1a" ? "Crna" : b, "aria-label": b === "#1a1a1a" ? "Crna" : `Boja ${b}`,
+            onclick: () => { s.boja_slova = b; oznaci(); osvjezi(); } }, h("span", { class: "z-boja-tocka", style: `background:${b}` }))),
+          h("label", { class: "z-cip z-boja-cip", title: "Druga boja" }, h("input", { type: "color", value: s.boja_slova ?? "#1d6fb8", "aria-label": "Druga boja",
+            onchange: (e: Event) => { s.boja_slova = (e.target as HTMLInputElement).value.toLowerCase(); oznaci(); osvjezi(); } }), " Druga…"))),
       h("div", { class: "z-listic-uredi" }, ...s.kartice.map((k, i) => h("div", { class: "ploha z-kartica-uredi" },
-        h("select", { class: "z-slovo-izbor", style: `color:${bojaSlova(i)}`, "aria-label": "Slovo", onchange: (e: Event) => { k.slovo = (e.target as HTMLSelectElement).value; oznaci(); osvjezi(); } },
-          ...ABECEDA.map((sl) => h("option", { value: sl, selected: sl === k.slovo }, `${sl} ${sl.toLocaleLowerCase("hr")}`))),
+        h("select", { class: "z-slovo-izbor", style: `color:${bojaSlova(i, s.boja_slova)}`, "aria-label": "Slovo", onchange: (e: Event) => { k.slovo = (e.target as HTMLSelectElement).value; oznaci(); osvjezi(); } },
+          ...ABECEDA.map((sl) => h("option", { value: sl, selected: sl === k.slovo }, obliciSlova(sl, s.oblik_slova).join(" ")))),
         slot(k.rijec_id, postaviRijec(k), { slovo: k.slovo }),
         h("input", { type: "text", value: k.tekst, placeholder: "Riječ ispod slike", maxLength: 200, oninput: (e: Event) => { k.tekst = (e.target as HTMLInputElement).value; oznaci(); } }),
         redGumbi(s.kartice, i)))),
@@ -957,7 +969,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     return h("div", { class: `z-slovarica${a4 ? " a4-slovarica" : ""}`, style: stil }, ...kartice.map((k, i) =>
       h("figure", {},
         k.rijec_id ? h("div", { class: "z-slovarica-slika" }, slika(k.rijec_id, "", false)) : null,
-        k.slovo ? h("b", { class: "z-slovarica-slovo", style: `color:${bojaSlova(i)}${k.slovo.length > 1 ? `;--m:${DVOSLOV}` : ""}` }, h("span", {}, k.slovo), h("span", {}, k.slovo.toLocaleLowerCase("hr"))) : null,
+        k.slovo ? h("b", { class: `z-slovarica-slovo${s.oblik_slova && s.oblik_slova !== "oba" ? " jedno" : ""}`, style: `color:${bojaSlova(i, s.boja_slova)}${k.slovo.length > 1 ? `;--m:${DVOSLOV}` : ""}` }, ...obliciSlova(k.slovo, s.oblik_slova).map((o) => h("span", {}, o))) : null,
         h("figcaption", {}, k.tekst))));
   }
 

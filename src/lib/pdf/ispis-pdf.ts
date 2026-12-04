@@ -6,7 +6,7 @@
 // Fontovi (Nunito 800/900, OFL) ugrađuju se kao podskup, pa hrvatska slova rade svugdje.
 
 import { concatTransformationMatrix, degrees, LineCapStyle, popGraphicsState, pushGraphicsState, PDFDocument, rgb, type PDFFont, type PDFImage, type PDFPage } from "pdf-lib";
-import { bojaSlova, DVOSLOV, rasporedListica, rasporedSlovarice, type Izmjena } from "../zadaci/vrste.ts";
+import { bojaSlova, obliciSlova, DVOSLOV, rasporedListica, rasporedSlovarice, type Izmjena } from "../zadaci/vrste.ts";
 import fontkit from "@pdf-lib/fontkit";
 import { prelomi } from "./sirine.ts";
 import { TEME } from "../teme.ts";
@@ -460,13 +460,14 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
         const img = k.slika ? await ugradi(k.slika.url) : null;
         if (img) p.slika(img, x + r.w - r.s - 1.5, y + r.sy, r.s, r.s, k.slika!.izmjena);
         if (k.slovo) {
-          const boja = hex(bojaSlova(i)), mala = k.slovo.toLocaleLowerCase("hr");
+          const boja = hex(bojaSlova(i, t.boja)), oblici = obliciSlova(k.slovo, t.oblik);
           // Visina velikog slova ~0.7 pt; dvoslovi (DŽ, LJ, NJ) manji, a i oni do pola kartice.
           let pt = (r.v / 0.7) * MM * (k.slovo.length > 1 ? DVOSLOV : 1);
-          while (pt > 8 && p.sirinaZnaka(k.slovo, pt) > r.w * 0.5) pt -= 0.5;
+          while (pt > 8 && oblici.some((o) => p.sirinaZnaka(o, pt) > r.w * 0.5)) pt -= 0.5;
           const v = (pt * 0.7) / MM;
-          p.znak(k.slovo, x + 2 + p.sirinaZnaka(k.slovo, pt) / 2, y + 2 + v / 2, pt, "", 0, boja);
-          p.znak(mala, x + 2 + p.sirinaZnaka(mala, pt) / 2, y + 2 + v * 1.55 + v / 2, pt, "", 0, boja);
+          // Veliko pa malo; samo jedno je okomito na sredini mjesta za oba.
+          const sredine = oblici.length > 1 ? [v / 2, v * 1.55 + v / 2] : [v * 1.275];
+          oblici.forEach((o, j) => p.znak(o, x + 2 + p.sirinaZnaka(o, pt) / 2, y + 2 + sredine[j], pt, "", 0, boja));
         }
         if (k.tekst) {
           let pt = 10;

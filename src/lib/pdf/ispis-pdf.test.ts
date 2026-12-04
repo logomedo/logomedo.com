@@ -241,5 +241,9 @@ test("slovarica: 30 slova na jednoj A4 bez crte za ime, Andika, A3 uvećan √2"
   const a3 = await PDFDocument.load(await uA3(a4));
   assert.equal(a3.getPageCount(), 1);
   const { width, height } = a3.getPage(0).getSize();
-  assert.ok(Math.abs(width / (72 / 25.4) - 297) < 0.1 && Math.abs(height / (72 / 25.4) - 420) < 0.1);
+  assert.ok(Math.abs(width / (72 / 25.4) - 297) < 0.1 && Math.abs(height / (72 / 25.4) - 420) < 0.1);  // Samo mala slova u jednoj boji: model ih prenese, PDF se složi.
+  const d2 = dokumentZadatka({ vrsta: "listic", naslov: "Abeceda", uputa: "", sadrzaj: { slovarica: true, oblik_slova: "mala", boja_slova: "#1d6fb8", kartice } }, rijeci, true);
+  const t2 = d2.stranice[0].tijelo;
+  assert.ok(t2.vrsta === "listic" && t2.oblik === "mala" && t2.boja === "#1d6fb8");
+  assert.equal((await PDFDocument.load(await napraviPdf(d2, new Map(), { ...fontovi, znak }))).getPageCount(), 1);
 });

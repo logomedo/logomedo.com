@@ -487,7 +487,7 @@ test("Pozicija glasa „Gdje se nalaze glasovi” bez odabira: više nasumičnih
   assert.ok(new Set(s.slike.map((x) => x.glas)).size > 1);
 });
 
-import { rasporedSlovarice, slozSlovaricu } from "./vrste.ts";
+import { bojaSlova, obliciSlova, rasporedSlovarice, slozSlovaricu } from "./vrste.ts";
 test("slovarica: slovo po kartici, riječ počinje tim glasom, provjera i normalizacija", () => {
   const r = (id: number, rijec: string, slika = true): RijecZadatka => ({ id, rijec, rima: null, slogova: 2, slika: slika ? `/${id}.jpg` : null });
   const rijeci = [r(1, "auto"), r(2, "lav"), r(3, "ljestve"), r(4, "lopata", false), r(5, "džem"), r(6, "dvorac")];
@@ -514,6 +514,16 @@ test("slovarica: slovo po kartici, riječ počinje tim glasom, provjera i normal
   assert.equal(n.kartice[0].slovo, "DŽ");
   assert.equal(n.kartice[1].slovo, undefined);
   assert.equal((normaliziraj("listic", { kartice: [{ slovo: "A", rijec_id: 1, tekst: "" }] }) as any).kartice[0].slovo, undefined);
+  // Oblik i boja slova (4. 12. 2026.): samo ispravne vrijednosti, samo u slovarici; „oba” i šarena se ne spremaju.
+  const ob = normaliziraj("listic", { slovarica: true, oblik_slova: "mala", boja_slova: "#1D6FB8", kartice: [] }) as any;
+  assert.equal(ob.oblik_slova, "mala"); assert.equal(ob.boja_slova, "#1d6fb8");
+  const los = normaliziraj("listic", { slovarica: true, oblik_slova: "oba", boja_slova: "red", kartice: [] }) as any;
+  assert.ok(!("oblik_slova" in los) && !("boja_slova" in los));
+  assert.ok(!("boja_slova" in (normaliziraj("listic", { boja_slova: "#000000", kartice: [] }) as any)));
+  assert.deepEqual(obliciSlova("DŽ", undefined), ["DŽ", "dž"]);
+  assert.deepEqual(obliciSlova("DŽ", "velika"), ["DŽ"]);
+  assert.deepEqual(obliciSlova("LJ", "mala"), ["lj"]);
+  assert.equal(bojaSlova(3, "#000000"), "#000000"); assert.equal(bojaSlova(0), "#d62828");
   // 30 slova na A4 bez okvira: 5 × 6, slika oko 2 cm uz stupac slova.
   const ras = rasporedSlovarice(30, 180, 230);
   assert.equal(ras.stupaca, 5); assert.equal(ras.redova, 6);

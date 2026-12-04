@@ -9,7 +9,7 @@ import { imaOkvir, podrucje, slojevi, type Okvir, type Podrucje } from "../okvir
 import { TEME } from "../teme.ts";
 import { SPREMNICI } from "../spremnici.ts";
 import { prikazSlova } from "../zadaci/slusanje.ts";
-import { rasporedListica, rasporedSlovarice, SLOVARICA_PO_STRANICI, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
+import { rasporedListica, rasporedSlovarice, SLOVARICA_PO_STRANICI, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type OblikSlova, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
 
 /** Slika na papiru: URL (ili null, tada se u okviru ispiše riječ) i natpis ispod (ili ""). */
 /** `znak`: slovo ili brojka iz kataloga znakova, crta se kao znak u okviru (s izmjenom), ne kao riječ. */
@@ -38,7 +38,7 @@ export type TijeloPdf =
   /** `slovo`: jedan glas, veliko prije slika; `slova`: više glasova, slovo iznad svake slike (2. 12. 2026.). */
   | { vrsta: "pozicija_glasa"; stupaca: number; slike: SlikaPdf[]; slovo?: string; slova?: string[] }
   /** `slovarica`: kartica sa `slovo` (veliko i malo u boji, `bojaSlova`), raspored `rasporedSlovarice`; `znak` da preglednik učita Andiku. */
-  | { vrsta: "listic"; kartice: { slika: SlikaPdf | null; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: true; znak?: true }
+  | { vrsta: "listic"; kartice: { slika: SlikaPdf | null; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: true; znak?: true; oblik?: OblikSlova; boja?: string }
   | { vrsta: "scena"; pozadina: string | null; gumbi: SlikaPdf[] };
 
 /** `broj` teče kroz cijeli zadatak (ključ za logopeda na dnu stranice), `glas` je ono što logoped izgovori. */
@@ -214,7 +214,7 @@ export function straniceZadatka(vrsta: Vrsta, s: Sadrzaj, rijeci: Map<number, Ri
     // Slovarica: slovo ide na papir i bez slike (logoped je dopiše ili nacrta), sva slova na jednoj stranici.
     const kartice = l.kartice.map((k, i) => ({ k, i })).filter(({ k }) => k.slovo || k.rijec_id || k.tekst);
     return komadi(kartice, SLOVARICA_PO_STRANICI).map((d) => ({
-      tijelo: { vrsta: "listic", slovarica: true, znak: true, kartice: d.map(({ k }) => ({ slika: k.rijec_id ? { ...sl(k.rijec_id), natpis: "" } : null, tekst: k.tekst, ...(k.slovo ? { slovo: k.slovo } : {}) })) },
+      tijelo: { vrsta: "listic", slovarica: true, znak: true, ...(l.oblik_slova ? { oblik: l.oblik_slova } : {}), ...(l.boja_slova ? { boja: l.boja_slova } : {}), kartice: d.map(({ k }) => ({ slika: k.rijec_id ? { ...sl(k.rijec_id), natpis: "" } : null, tekst: k.tekst, ...(k.slovo ? { slovo: k.slovo } : {}) })) },
       indeksi: d.map((x) => x.i),
     }));
   }
