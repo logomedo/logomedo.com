@@ -472,6 +472,11 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   /* Visina velikog slova je --v (Andika: ~0,7 em); malo slovo ispod, kao PDF. */
   .a4 .a4-slovarica .z-slovarica-slovo { top: 2mm; left: 2mm; --v-pismo: calc(var(--v) / .7); line-height: 1.08; }
   .a4 .a4-slovarica .z-slovarica-slovo.jedno { top: calc(2mm + var(--v) * .5); }
+  /* Bez riječi: slova u redu gore, slika ispod na sredini (kao PDF, rasporedSlovarice `gore`). */
+  .z-slovarica.gore .z-slovarica-slovo, .z-slovarica.gore .z-slovarica-slovo.jedno { flex-direction: row; gap: .3em; top: 3%; }
+  .z-slovarica.gore .z-slovarica-slika { top: auto; bottom: 4%; right: auto; left: 50%; transform: translateX(-50%); width: var(--s, 72%); }
+  .a4 .a4-slovarica.gore .z-slovarica-slovo, .a4 .a4-slovarica.gore .z-slovarica-slovo.jedno { top: 2mm; line-height: 1; }
+  .a4 .a4-slovarica.gore .z-slovarica-slika { top: var(--sy); bottom: auto; left: var(--sx); transform: none; }
   .a4 .a4-slovarica figcaption { height: var(--t); font-size: 10pt; color: #1a1a1a; }
   /* Listić po stranicama: svaka A4 stranica zasebno, na ekranu s razmakom, na papiru nova stranica. */
   .a4-listic, .a4-stranica { height: 297mm; overflow: hidden; }

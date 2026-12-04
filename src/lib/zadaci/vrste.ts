@@ -68,22 +68,25 @@ export const DVOSLOV = 0.75;
 export const bojaSlova = (i: number, jedna?: string) => jedna ?? BOJE_SLOVARICE[i % BOJE_SLOVARICE.length];
 /**
  * Kartica slovarice na papiru (mm), ista za PDF i HTML ispis: mreža `stupaca` × `redova` kartica `w` × `h`
- * s razmakom `g`. Lijevo je stupac slova (veliko pa malo, visina velikog `v`), desno slika `s` × `s`
- * (`sy` od vrha kartice), riječ dolje (`tekst` mm). Dvoslovi (DŽ, LJ, NJ) smiju malo preko slike. 30 slova: 5 × 6.
+ * s razmakom `g`, kompaktno: 30 slova uvijek 5 × 6 (Anita, 4. 12. 2026.: ne dvije same u zadnjem redu).
+ * S riječju (`tekst` mm dolje) je stupac slova lijevo (veliko pa malo, visina velikog `v`), a slika
+ * `s` × `s` desno (`sy` od vrha); bez riječi (`gore`) su slova u redu gore, a slika ispod njih preko
+ * cijele širine, pa je veća. Dvoslovi (DŽ, LJ, NJ) smiju malo preko slike.
  */
 export function rasporedSlovarice(n: number, W: number, H: number, sRijecima = true) {
   n = Math.max(1, Math.min(SLOVARICA_PO_STRANICI, n));
-  const g = 3, tekst = sRijecima ? 6 : 0;
-  // Broj stupaca koji daje najveću sliku (4. 12. 2026.): bez riječi je kartica niža, pa stane više redova.
-  const mreza = (stupaca: number) => {
-    const redova = Math.ceil(n / stupaca), w = (W - (stupaca - 1) * g) / stupaca;
-    const h = Math.min((H - (redova - 1) * g) / redova, w * 1.15), v = h * VISINA_SLOVA;
-    const s = Math.max(0, Math.min(w - 4 - v * 1.1, h - tekst - (sRijecima ? 2 : 3)));
-    return { stupaca, redova, g, w, h, s, sy: Math.max(1.5, (h - tekst - s) / 2), v, tekst };
-  };
-  const r = [1, 2, 3, 4, 5, 6].map(mreza).reduce((a, b) => (b.s > a.s + 0.01 ? b : a));
-  // Slova popune stupac lijevo od slike (veliko i malo s repom, npr. g, stanu po visini), ne manja nego prije.
-  return { ...r, v: Math.max(r.v, Math.min((r.w - 4 - r.s) / 1.1, (r.h - 4) / 2.9)) };
+  const stupaca = n <= 4 ? 2 : n <= 9 ? 3 : n <= 20 ? 4 : 5, redova = Math.ceil(n / stupaca), g = 3, tekst = sRijecima ? 6 : 0;
+  const w = (W - (stupaca - 1) * g) / stupaca;
+  const h = Math.min((H - (redova - 1) * g) / redova, w * 1.15);
+  if (sRijecima) {
+    const v = h * VISINA_SLOVA;
+    const s = Math.max(0, Math.min(w - 4 - v * 1.1, h - tekst - 2));
+    return { stupaca, redova, g, w, h, s, sy: Math.max(1.5, (h - tekst - s) / 2), v, tekst, gore: false };
+  }
+  // Slova gore: red visok ~1,35 v (rep malog g, j), slika ispod, vodoravno na sredini.
+  const v = h * 0.19, sy = 2 + v * 1.35 + 1;
+  const s = Math.max(0, Math.min(w - 3, h - sy - 1.5));
+  return { stupaca, redova, g, w, h, s, sy, v, tekst, gore: true };
 }
 /**
  * Mreža stranice listića s `n` kartica u prostoru `W` × `H` mm (razmak `g`, `tekst` mm ispod slike):

@@ -458,16 +458,24 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
         const x = L + (i % r.stupaca) * (r.w + r.g), y = y0 + Math.floor(i / r.stupaca) * (r.h + r.g);
         p.okvir(x, y, r.w, r.h, 3, 0.8, BIJELO, LADICA_RUB);
         const img = k.slika ? await ugradi(k.slika.url) : null;
-        if (img) p.slika(img, x + r.w - r.s - 1.5, y + r.sy, r.s, r.s, k.slika!.izmjena);
+        if (img) p.slika(img, r.gore ? x + (r.w - r.s) / 2 : x + r.w - r.s - 1.5, y + r.sy, r.s, r.s, k.slika!.izmjena);
         if (k.slovo) {
           const boja = hex(bojaSlova(i, t.boja)), oblici = obliciSlova(k.slovo, t.oblik);
           // Visina velikog slova ~0.7 pt; dvoslovi (DŽ, LJ, NJ) manji, a i oni do pola kartice.
           let pt = (r.v / 0.7) * MM * (k.slovo.length > 1 ? DVOSLOV : 1);
-          while (pt > 8 && oblici.some((o) => p.sirinaZnaka(o, pt) > r.w * 0.5)) pt -= 0.5;
+          const razmak = (q: number) => (q * 0.7) / MM * 0.3;
+          const sirinaReda = (q: number) => oblici.reduce((a, o) => a + p.sirinaZnaka(o, q), 0) + razmak(q) * (oblici.length - 1);
+          while (pt > 8 && (r.gore ? sirinaReda(pt) > r.w - 4 : oblici.some((o) => p.sirinaZnaka(o, pt) > r.w * 0.5))) pt -= 0.5;
           const v = (pt * 0.7) / MM;
-          // Veliko pa malo; samo jedno je okomito na sredini mjesta za oba.
-          const sredine = oblici.length > 1 ? [v / 2, v * 1.55 + v / 2] : [v * 1.275];
-          oblici.forEach((o, j) => p.znak(o, x + 2 + p.sirinaZnaka(o, pt) / 2, y + 2 + sredine[j], pt, "", 0, boja));
+          if (r.gore) {
+            // Bez riječi: slova u redu gore lijevo, veliko pa malo.
+            let lx = x + 2;
+            for (const o of oblici) { const sw = p.sirinaZnaka(o, pt); p.znak(o, lx + sw / 2, y + 2 + v / 2, pt, "", 0, boja); lx += sw + razmak(pt); }
+          } else {
+            // Veliko pa malo; samo jedno je okomito na sredini mjesta za oba.
+            const sredine = oblici.length > 1 ? [v / 2, v * 1.55 + v / 2] : [v * 1.275];
+            oblici.forEach((o, j) => p.znak(o, x + 2 + p.sirinaZnaka(o, pt) / 2, y + 2 + sredine[j], pt, "", 0, boja));
+          }
         }
         if (k.tekst) {
           let pt = 10;

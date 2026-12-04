@@ -968,10 +968,10 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const rijeci = !s.bez_rijeci && kartice.some((k) => k.tekst);
     const m = rasporedSlovarice(kartice.length, o.D - o.L, o.dno - o.vrh - (prva ? 19 + (uputa ? 8 : 0) : 8), rijeci);
     const stil = a4
-      ? `grid-template-columns:repeat(${m.stupaca},${mm(m.w)});grid-auto-rows:${mm(m.h)};gap:${mm(m.g)};justify-content:center;align-content:center;flex:1;--s:${mm(m.s)};--sy:${mm(m.sy)};--t:${mm(m.tekst)};--v:${mm(m.v)}${prva ? "" : ";margin-top:8mm"}`
+      ? `grid-template-columns:repeat(${m.stupaca},${mm(m.w)});grid-auto-rows:${mm(m.h)};gap:${mm(m.g)};justify-content:center;align-content:center;flex:1;--s:${mm(m.s)};--sy:${mm(m.sy)};--sx:${mm((m.w - m.s) / 2)};--t:${mm(m.tekst)};--v:${mm(m.v)}${prva ? "" : ";margin-top:8mm"}`
       : undefined;
     // Boja slova po mjestu na stranici, kao PDF.
-    return h("div", { class: `z-slovarica${a4 ? " a4-slovarica" : ""}`, style: stil }, ...kartice.map((k, i) =>
+    return h("div", { class: `z-slovarica${a4 ? " a4-slovarica" : ""}${m.gore ? " gore" : ""}`, style: stil }, ...kartice.map((k, i) =>
       h("figure", {},
         k.rijec_id ? h("div", { class: "z-slovarica-slika" }, slika(k.rijec_id, "", false)) : null,
         k.slovo ? h("b", { class: `z-slovarica-slovo${s.oblik_slova && s.oblik_slova !== "oba" ? " jedno" : ""}`, style: `color:${bojaSlova(i, s.boja_slova)}${k.slovo.length > 1 ? `;--m:${DVOSLOV}` : ""}` }, ...obliciSlova(k.slovo, s.oblik_slova).map((o) => h("span", {}, o))) : null,
