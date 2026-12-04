@@ -19,6 +19,9 @@ WOFF2 = KORIJEN / "public/fonts/andika-700.woff2"
 
 f = TTFont(TTF)
 gl, hmtx = f["glyf"], f["hmtx"]
+# Glifovi poravnati na 4 bajta kao u izvornoj Andiki: fontTools ih inače sprema bez poravnanja, a pdf-lib
+# (fontkit) pri podskupu tada izgubi većinu slova u PDF-u (4. 12. 2026.; test u ispis-pdf.test.ts).
+gl.padding = 4
 staro = gl["I"]
 if len(list(staro.getCoordinates(gl)[0])) == 4:
     print("I je već ravna crta")
