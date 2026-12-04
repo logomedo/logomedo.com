@@ -253,6 +253,9 @@ test("slovarica: 30 slova na jednoj A4 bez crte za ime, Andika, A3 uvećan √2"
   const ukras = new Uint8Array(readFileSync(new URL("../../../public/fonts/pacifico-400.ttf", import.meta.url)));
   const pdf4 = await PDFDocument.load(await napraviPdf(d4, new Map(), { ...fontovi, znak, ukras }));
   assert.ok(pdf4.getPageCount() === 1);
+  // Okvir na slovarici (4. 12. 2026.): slike su ~2 cm, pa okvir smije dok ih ne smanji ispod 80 %.
+  const { GOTOVI } = await import("../okviri.ts");
+  for (const g of GOTOVI) assert.ok(dokumentZadatka({ vrsta: "listic", naslov: "Abeceda", uputa: "", okvir: g.okvir, sadrzaj: { slovarica: true, kartice } }, rijeci, true).okvir, g.kod);
   assert.ok(t3.vrsta === "listic" && t3.kartice.every((k) => k.tekst === "") && d3.stranice.length === 1);
   assert.equal((await PDFDocument.load(await napraviPdf(d2, new Map(), { ...fontovi, znak }))).getPageCount(), 1);
 });

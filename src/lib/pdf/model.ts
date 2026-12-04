@@ -263,6 +263,8 @@ function slozi(z: { vrsta: Vrsta; naslov: string; uputa: string; sadrzaj: Sadrza
 export function ocjenaOkvira(z: { vrsta: Vrsta; naslov: string; uputa: string; sadrzaj: Sadrzaj }, rijeci: RijecPdf[], sRijecima: boolean, pozadine: PozadinaPdf[], okvir: Okvir) {
   const bez = okvirDopusten(slozi(z, rijeci, sRijecima, pozadine, null), okvir).bez;
   const r = okvirDopusten(slozi(z, rijeci, sRijecima, pozadine, okvir), okvir);
+  // Slovarica je plakat sa 30 slova, slike su ionako ~2 cm: okvir smije dok slike ostanu barem 80 % (Anita, 4. 12. 2026.).
+  if (z.vrsta === "listic" && (z.sadrzaj as Listic).slovarica) return { dopusten: r.s > 0 && r.s >= bez * 0.8 - 0.05, bez, s: r.s };
   return { dopusten: r.s > 0 && r.s >= Math.min(NAJMANJA_SLIKA, bez) - 0.05, bez, s: r.s };
 }
 

@@ -551,6 +551,9 @@ točno odabrana; „Druga…” lako da gotovo crnu (Anitina prva abeceda #3f0d0
 (`font_naslova`, `FONTOVI_NASLOVA`: Baloo 2 800, Grandstander 800, Pacifico; OFL, statični TTF za PDF i woff2
 u `styles/naslovi.css`, napravljeni fontTools instancerom + subsetom latinice s `glyf.padding = 4`). Samo
 slovarica; ostaje opcija listića, ne zasebna vrsta (vrsta bi tražila migraciju CHECK-a bez koristi).
+Okviri na slovarici (`ocjenaOkvira`): pravilo „slika barem `NAJMANJA_SLIKA` (30 mm)” nikad nije prolazilo
+(slike ~20 mm), pa se okvir nije ispisivao; za slovaricu vrijedi „barem 80 % slike bez okvira” (s gotovim
+okvirima ~19,5 mm s riječima, ~20 mm bez).
 
 **PDF za A3 (3. 12. 2026.)**: gumb „PDF za A3” u Ispisu (sve vrste): isti A4 PDF, svaka stranica
 uvećana √2 puta na A3 (`uA3` u ispis-pdf.ts; A3 je točno A4 × √2), slike se dohvaćaju √2 puta veće.
