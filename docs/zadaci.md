@@ -547,6 +547,10 @@ slovo stoji okomito na sredini mjesta za oba (`obliciSlova`, PDF i HTML isto). �
 Bez riječi su slova u redu gore, a slika ispod preko cijele širine kartice (`gore`): 30 slova i dalje
 5 × 6 (Anita: kompaktno, ne dvije same u zadnjem redu), slika ~24 mm umjesto ~20. Boja na papiru je
 točno odabrana; „Druga…” lako da gotovo crnu (Anitina prva abeceda #3f0d0d).
+„Naslov: Lijevo / U sredini” (`naslov_sredina`) i „Font naslova: Obični / Zaobljeni / Razigrani / Rukopisni”
+(`font_naslova`, `FONTOVI_NASLOVA`: Baloo 2 800, Grandstander 800, Pacifico; OFL, statični TTF za PDF i woff2
+u `styles/naslovi.css`, napravljeni fontTools instancerom + subsetom latinice s `glyf.padding = 4`). Samo
+slovarica; ostaje opcija listića, ne zasebna vrsta (vrsta bi tražila migraciju CHECK-a bez koristi).
 
 **PDF za A3 (3. 12. 2026.)**: gumb „PDF za A3” u Ispisu (sve vrste): isti A4 PDF, svaka stranica
 uvećana √2 puta na A3 (`uA3` u ispis-pdf.ts; A3 je točno A4 × √2), slike se dohvaćaju √2 puta veće.

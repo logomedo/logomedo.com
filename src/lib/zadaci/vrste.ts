@@ -30,7 +30,18 @@ export type RasporedListica = "auto" | `${number}x${number}`;
  * boja za sva slova (#rrggbb), bez nje šarena (`BOJE_SLOVARICE` redom). `bez_rijeci`: riječ se ne piše ispod
  * slike, a slika je veća (`rasporedSlovarice`).
  */
-export interface Listic { kartice: { rijec_id: Id; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: boolean; oblik_slova?: OblikSlova; boja_slova?: string; bez_rijeci?: boolean }
+export interface Listic { kartice: { rijec_id: Id; tekst: string; slovo?: string }[]; raspored?: RasporedListica; slovarica?: boolean; oblik_slova?: OblikSlova; boja_slova?: string; bez_rijeci?: boolean; naslov_sredina?: boolean; font_naslova?: FontNaslova }
+/**
+ * Font naslova slovarice (4. 12. 2026., Anita), bez njega obični (Nunito). Statični TTF za PDF i woff2 za
+ * web u public/fonts (OFL, latinica s hrvatskim slovima); `css` je font-family iz styles/naslovi.css.
+ */
+export type FontNaslova = "zaobljeni" | "razigrani" | "rukopisni";
+export const FONTOVI_NASLOVA: Record<FontNaslova, { naziv: string; datoteka: string; css: string }> = {
+  zaobljeni: { naziv: "Zaobljeni", datoteka: "baloo2-800", css: "Baloo 2 Naslov" },
+  razigrani: { naziv: "Razigrani", datoteka: "grandstander-800", css: "Grandstander Naslov" },
+  rukopisni: { naziv: "Rukopisni", datoteka: "pacifico-400", css: "Pacifico Naslov" },
+};
+const jeFontNaslova = (x: unknown): x is FontNaslova => typeof x === "string" && Object.hasOwn(FONTOVI_NASLOVA, x);
 export type OblikSlova = "oba" | "velika" | "mala";
 export const OBLICI_SLOVA: { kljuc: OblikSlova; naziv: string }[] = [{ kljuc: "oba", naziv: "Velika i mala" }, { kljuc: "velika", naziv: "Samo velika" }, { kljuc: "mala", naziv: "Samo mala" }];
 /** Što se od slova `slovo` (veliko, npr. DŽ) piše na kartici, odozgo prema dolje. */
@@ -490,6 +501,8 @@ export function normaliziraj(v: Vrsta, ulaz: unknown): Sadrzaj {
         ...(slovarica && (o.oblik_slova === "velika" || o.oblik_slova === "mala") ? { oblik_slova: o.oblik_slova } : {}),
         ...(slovarica && jeBoja(o.boja_slova) ? { boja_slova: String(o.boja_slova).toLowerCase() } : {}),
         ...(slovarica && o.bez_rijeci === true ? { bez_rijeci: true } : {}),
+        ...(slovarica && o.naslov_sredina === true ? { naslov_sredina: true } : {}),
+        ...(slovarica && jeFontNaslova(o.font_naslova) ? { font_naslova: o.font_naslova } : {}),
       };
     }
     case "odabir":

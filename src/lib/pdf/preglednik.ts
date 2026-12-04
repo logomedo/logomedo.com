@@ -8,6 +8,7 @@
 import { napraviPdf, uA3, type FontoviPdf } from "./ispis-pdf.ts";
 import { SIVA, slikeDokumenta, velikeSlike, type DokumentPdf } from "./model.ts";
 import { jeUkrasUrl } from "../okviri.ts";
+import { FONTOVI_NASLOVA } from "../zadaci/vrste.ts";
 
 const NAJVISE_PX = 800;
 /** Pozadina scene je ~180 mm široka: 1800 px je ~250 dpi. */
@@ -21,6 +22,14 @@ function ucitajAndiku(dok: DokumentPdf): Promise<Uint8Array | undefined> {
   andika ??= fetch("/fonts/andika-700.ttf").then(async (r) => { if (!r.ok) throw new Error(`font ${r.status}`); return new Uint8Array(await r.arrayBuffer()); })
     .catch((e: unknown) => { andika = null; throw e; });
   return andika;
+}
+/** Font naslova slovarice (vrste.ts FONTOVI_NASLOVA), samo kad ga dokument traži. */
+async function ucitajUkras(dok: DokumentPdf): Promise<Uint8Array | undefined> {
+  const k = dok.stranice.find((s) => s.fontNaslova)?.fontNaslova;
+  if (!k) return undefined;
+  const r = await fetch(`/fonts/${FONTOVI_NASLOVA[k].datoteka}.ttf`);
+  if (!r.ok) throw new Error(`font ${r.status}`);
+  return new Uint8Array(await r.arrayBuffer());
 }
 function ucitajFontove(): Promise<FontoviPdf> {
   const f = async (url: string) => {
@@ -91,7 +100,7 @@ export async function preuzmiPdf(dok: DokumentPdf, imeDatoteke: string, napredak
       napredak?.(++gotovo, urls.length);
     }
   }));
-  const a4 = await napraviPdf(dok, slike, { ...(await f), znak: await ucitajAndiku(dok) });
+  const a4 = await napraviPdf(dok, slike, { ...(await f), znak: await ucitajAndiku(dok), ukras: await ucitajUkras(dok) });
   const bajtovi = a3 ? await uA3(a4) : a4;
   const url = URL.createObjectURL(new Blob([bajtovi as BlobPart], { type: "application/pdf" }));
   const a = document.createElement("a");

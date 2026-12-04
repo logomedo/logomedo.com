@@ -1,0 +1,5 @@
+/* Fontovi naslova slovarice (vrste.ts FONTOVI_NASLOVA, 4. 12. 2026.): OFL, statični, samo latinica s hrvatskim
+   slovima. PDF koristi istoimeni .ttf iz public/fonts. */
+@font-face { font-family: "Baloo 2 Naslov"; font-style: normal; font-display: swap; font-weight: 800; src: url(/fonts/baloo2-800.woff2) format("woff2"); }
+@font-face { font-family: "Grandstander Naslov"; font-style: normal; font-display: swap; font-weight: 800; src: url(/fonts/grandstander-800.woff2) format("woff2"); }
+@font-face { font-family: "Pacifico Naslov"; font-style: normal; font-display: swap; font-weight: 400; src: url(/fonts/pacifico-400.woff2) format("woff2"); }

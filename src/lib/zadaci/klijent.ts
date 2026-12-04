@@ -11,7 +11,7 @@ import { jeZadanaUputa, ODNOSI, odnosiZa, oznakaKljuca, uOdnosu, type Odnos } fr
 import {
   BROJ_STAVKI, brojStavki, brojUZadatku, odnosOd, provjeri, rijeciU, zadanaUputa, slikaUStilu, slozi, slozRed, tocnaPolja, izmjenaCss, VRSTE, IZMJENE, PONUDENIH, U_REDU, MAX_GUMBA, MAX_REDOVA, POLJA_MIN, POLJA_MAX, UPUTE_PERCEPCIJE,
   BOJE_DULJINE, DUGA_OD, izbroji, jedinica, krugovaZa, KRUGOVA_MIN, KRUGOVA_MAX, SLOGOVA_MAX, SLOGOVI_SLIKA_MAX, UPUTE_SLOGOVA, jeDuga, slozSlogove, type NacinSlogova, type Slogovi,
-  LISTIC_PO_STRANICI, MREZA_MAX, SLOVARICA_PO_STRANICI, DVOSLOV, bojaSlova, obliciSlova, OBLICI_SLOVA, JEDNE_BOJE_SLOVA, rasporedSlovarice, slozSlovaricu, MREZE_LISTICA, mrezaListica, poStraniciListica, rasporedListica, type RasporedListica,
+  LISTIC_PO_STRANICI, MREZA_MAX, SLOVARICA_PO_STRANICI, DVOSLOV, FONTOVI_NASLOVA, type FontNaslova, bojaSlova, obliciSlova, OBLICI_SLOVA, JEDNE_BOJE_SLOVA, rasporedSlovarice, slozSlovaricu, MREZE_LISTICA, mrezaListica, poStraniciListica, rasporedListica, type RasporedListica,
   ABECEDA, BOJE_KOLA, jednaRijec, SLIKA_MIN, SLIKA_MAX, prviGlas, slozKrug, tocneSlike, type Krug, type PrviGlas,
   KATEGORIJA_MIN, KATEGORIJA_MAX, PRAVILA_RAZVRSTAVANJA, RAZVRSTAVANJE_BROJ_MAX, RAZVRSTAVANJE_SLIKA_MAX, TEME_RAZVRSTAVANJA, kategorijaRijeci, slozRazvrstavanje, uputeRazvrstavanja,
   type PraviloRazvrstavanja, type Razvrstavanje, type TemaRazvrstavanja,
@@ -727,8 +727,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     const slovarica = vrsta === "listic" && (prije as Listic).slovarica;
     if (slovarica) {
       const slova = (prije as Listic).kartice.flatMap((k) => (k.slovo ? [k.slovo] : []));
-      const { oblik_slova, boja_slova, bez_rijeci } = prije as Listic;
-      sadrzaj = { ...slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA), ...(oblik_slova ? { oblik_slova } : {}), ...(boja_slova ? { boja_slova } : {}), ...(bez_rijeci ? { bez_rijeci } : {}) };
+      // Izgled (oblik i boja slova, riječi, naslov) ostaje.
+      const { kartice: _, slovarica: __, raspored: ___, ...izgled } = prije as Listic;
+      sadrzaj = { ...slozSlovaricu(zaGenerator(p.rijeci), Math.random, slova.length ? slova : ABECEDA), ...izgled };
     } else if (vrsta === "slogovi") sadrzaj = slozSlogove((prije as Slogovi).nacin, zaGenerator(p.rijeci), stavki, (prije as Slogovi).krugova);
     else if (vrsta === "koje_slovo") {
       // Isti broj slova i velika/mala; glasovi nasumični, a po glasovima zadatka odabrani (jedni drugima ometači).
@@ -905,6 +906,13 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
         h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Slova:"),
           ...OBLICI_SLOVA.map((o) => h("button", { type: "button", class: `z-cip${(s.oblik_slova ?? "oba") === o.kljuc ? " on" : ""}`,
             onclick: () => { if (o.kljuc === "oba") delete s.oblik_slova; else s.oblik_slova = o.kljuc; oznaci(); osvjezi(); } }, o.naziv))),
+        h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Naslov:"),
+          ...([[false, "Lijevo"], [true, "U sredini"]] as const).map(([sr, t]) => h("button", { type: "button", class: `z-cip${!!s.naslov_sredina === sr ? " on" : ""}`,
+            onclick: () => { if (sr) s.naslov_sredina = true; else delete s.naslov_sredina; oznaci(); osvjezi(); } }, t))),
+        h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Font naslova:"),
+          h("button", { type: "button", class: `z-cip${s.font_naslova ? "" : " on"}`, onclick: () => { delete s.font_naslova; oznaci(); osvjezi(); } }, "Obični"),
+          ...(Object.entries(FONTOVI_NASLOVA) as [FontNaslova, (typeof FONTOVI_NASLOVA)[FontNaslova]][]).map(([kl, f]) => h("button", { type: "button", class: `z-cip${s.font_naslova === kl ? " on" : ""}`,
+            style: `font-family:"${f.css}";font-weight:${kl === "rukopisni" ? 400 : 800};font-size:1.05em`, onclick: () => { s.font_naslova = kl; oznaci(); osvjezi(); } }, f.naziv))),
         h("div", { class: "z-filtri" }, h("span", { class: "sitno blijedo" }, "Riječ ispod slike:"),
           ...([[false, "Da"], [true, "Ne, veća slika"]] as const).map(([bez, t]) => h("button", { type: "button", class: `z-cip${!!s.bez_rijeci === bez ? " on" : ""}`,
             onclick: () => { if (bez) s.bez_rijeci = true; else delete s.bez_rijeci; oznaci(); osvjezi(); } }, t))),
@@ -1127,7 +1135,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   function zaglavljeA4() {
     // Slovarica je plakat: bez crte za ime (kao PDF).
     const slovarica = vrsta === "listic" && !!(sadrzaj as Listic).slovarica;
-    return h("header", {}, h("h1", {}, naslov || VRSTE[vrsta].naziv), uputa ? h("p", {}, uputa) : null,
+    const l = slovarica ? (sadrzaj as Listic) : null, fn = l?.font_naslova ? FONTOVI_NASLOVA[l.font_naslova] : null;
+    return h("header", { class: l?.naslov_sredina ? "sredina" : undefined },
+      h("h1", fn ? { class: `ukras ukras-${l!.font_naslova}`, style: `font-family:"${fn.css}",var(--font-slova)` } : {}, naslov || VRSTE[vrsta].naziv), uputa ? h("p", {}, uputa) : null,
       slovarica ? null : h("div", { class: "a4-ime" }, "Ime: ", h("span", {})));
   }
 

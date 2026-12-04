@@ -15,6 +15,7 @@ import "../../../../lib/scena.css";
 import "../../../../lib/kolo-slova.css";
 import "@fontsource-variable/nunito";
 import "../../../../styles/andika.css";
+import "../../../../styles/naslovi.css";
 
 // /admin/zadaci/novi = nacrt s predloška (docs/zadaci.md „Nacrt”): složen, ali NIJE u bazi. POST s predloška
 // ga složi; urednik ga drži u localStorageu i sprema tek na „Spremi”. GET (osvježavanje) samo daje okvir,
@@ -370,6 +371,10 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
   .a4.a4-s-okvirom footer { text-align: center; }
   .a4.a4-sredina header { text-align: center; margin: 0 15mm; }
   .a4.a4-sredina header .a4-ime { justify-content: center; }
+  /* Slovarica: naslov u sredini i/ili ukrasnim fontom (kao PDF). */
+  .a4 header.sredina { text-align: center; }
+  .a4 header h1.ukras { font-weight: 800; }
+  .a4 header h1.ukras-rukopisni { font-weight: 400; }
   .a4-okvir-pozadina { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
   .a4-okvir-pozadina svg { display: block; width: 100%; height: 100%; }
   .z-okvir summary { cursor: pointer; font-weight: 650; }

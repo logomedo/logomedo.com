@@ -534,4 +534,7 @@ test("slovarica: slovo po kartici, riječ počinje tim glasom, provjera i normal
   assert.ok(bez.s > rasporedSlovarice(30, 180, 244).s + 3);
   assert.ok(bez.stupaca * bez.w + (bez.stupaca - 1) * bez.g <= 180 + 1e-9 && bez.redova * bez.h + (bez.redova - 1) * bez.g <= 244 + 1e-9);
   assert.equal((normaliziraj("listic", { slovarica: true, bez_rijeci: true, kartice: [] }) as any).bez_rijeci, true);
+  const nas = normaliziraj("listic", { slovarica: true, naslov_sredina: true, font_naslova: "rukopisni", kartice: [] }) as any;
+  assert.equal(nas.naslov_sredina, true); assert.equal(nas.font_naslova, "rukopisni");
+  assert.ok(!("font_naslova" in (normaliziraj("listic", { slovarica: true, font_naslova: "comic", kartice: [] }) as any)));
 });

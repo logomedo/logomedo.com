@@ -18,7 +18,8 @@ import { nacrtajSvg, omjer } from "./svg.ts";
 import { razbacanaSlova } from "../zadaci/slusanje.ts";
 
 /** `znak`: Andika (font za početno čitanje) za slova i brojke iz kataloga znakova; bez njega znak ide naslovnim fontom. */
-export interface FontoviPdf { tekst: Uint8Array; naslov: Uint8Array; znak?: Uint8Array }
+/** `ukras`: font naslova slovarice (StranicaPdf.fontNaslova), samo kad ga dokument traži. */
+export interface FontoviPdf { tekst: Uint8Array; naslov: Uint8Array; znak?: Uint8Array; ukras?: Uint8Array }
 /** Slika po URL-u: JPEG ili PNG bajtovi (preglednik ih prije smanji, vidi preglednik.ts). */
 export type SlikePdf = Map<string, Uint8Array>;
 
@@ -37,17 +38,17 @@ const LADICA_RUB = rgb(0xb5 / 255, 0xad / 255, 0x9f / 255);
 /** Crtanje u mm s ishodištem gore lijevo (pdf-lib ima točke i ishodište dolje lijevo). */
 class Platno {
   page: PDFPage;
-  private f: { tekst: PDFFont; naslov: PDFFont; znak: PDFFont };
-  constructor(page: PDFPage, f: { tekst: PDFFont; naslov: PDFFont; znak: PDFFont }) { this.page = page; this.f = f; }
+  private f: { tekst: PDFFont; naslov: PDFFont; znak: PDFFont; ukras: PDFFont };
+  constructor(page: PDFPage, f: { tekst: PDFFont; naslov: PDFFont; znak: PDFFont; ukras: PDFFont }) { this.page = page; this.f = f; }
   X = (mm: number) => mm * MM;
   Y = (mm: number) => (A4.h - mm) * MM;
 
   sirinaZnaka(t: string, pt: number) { return this.f.znak.widthOfTextAtSize(t, pt) / MM; }
-  sirina(t: string, pt: number, naslov = false) { return (naslov ? this.f.naslov : this.f.tekst).widthOfTextAtSize(t, pt) / MM; }
+  sirina(t: string, pt: number, naslov: boolean | "ukras" = false) { return (naslov === "ukras" ? this.f.ukras : naslov ? this.f.naslov : this.f.tekst).widthOfTextAtSize(t, pt) / MM; }
 
   /** Tekst centriran oko `cx`; `y` je vrh retka. Vraća visinu u mm. */
-  tekst(t: string, cx: number, y: number, pt: number, o: { naslov?: boolean; boja?: ReturnType<typeof rgb>; sirina?: number; poravnanje?: "c" | "l" | "d" } = {}) {
-    const font = o.naslov ? this.f.naslov : this.f.tekst;
+  tekst(t: string, cx: number, y: number, pt: number, o: { naslov?: boolean | "ukras"; boja?: ReturnType<typeof rgb>; sirina?: number; poravnanje?: "c" | "l" | "d" } = {}) {
+    const font = o.naslov === "ukras" ? this.f.ukras : o.naslov ? this.f.naslov : this.f.tekst;
     const redovi = o.sirina ? prelomi(t, (s) => this.sirina(s, pt, o.naslov), o.sirina) : [t];
     const razmak = (pt * 1.25) / MM;
     redovi.forEach((r, i) => {
@@ -150,7 +151,8 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
     tekst: await pdf.embedFont(fontovi.tekst, { subset: true }),
     naslov: await pdf.embedFont(fontovi.naslov, { subset: true }),
   };
-  const sF = { ...f, znak: fontovi.znak ? await pdf.embedFont(fontovi.znak, { subset: true }) : f.naslov };
+  const sF = { ...f, znak: fontovi.znak ? await pdf.embedFont(fontovi.znak, { subset: true }) : f.naslov,
+    ukras: fontovi.ukras ? await pdf.embedFont(fontovi.ukras, { subset: true }) : f.naslov };
 
   // Svaka slika se ugrađuje jednom, koliko god se puta pojavila.
   const ugradene = new Map<string, PDFImage | null>();
@@ -250,13 +252,16 @@ export async function napraviPdf(dok: DokumentPdf, slike: SlikePdf, fontovi: Fon
     let y = dok.ukrasi ? 22 : o.vrh;
     // Ukrasi u gornjim kutovima ili mašna: zaglavlje u sredini, uže od kutova.
     const sredina = !dok.ukrasi && o.sredina, uze = 140;
+    const fn = s.fontNaslova && fontovi.ukras ? "ukras" : true;
     if (s.naslov) y += sredina
-      ? p.tekst(s.naslov, A4.w / 2, y, 22, { naslov: true, sirina: uze }) + 1
-      : p.tekst(s.naslov, L, y, 22, { naslov: true, poravnanje: "l", sirina: D - L }) + 1;
+      ? p.tekst(s.naslov, A4.w / 2, y, 22, { naslov: fn, sirina: uze }) + 1
+      : s.naslovSredina ? p.tekst(s.naslov, A4.w / 2, y, 22, { naslov: fn, sirina: D - L }) + 1
+      : p.tekst(s.naslov, L, y, 22, { naslov: fn, poravnanje: "l", sirina: D - L }) + 1;
     if (s.uputa) {
       y += dok.ukrasi
         ? p.tekst(s.uputa, A4.w / 2, y, 17, { naslov: true, sirina: D - L - 24 })
         : sredina ? p.tekst(s.uputa, A4.w / 2, y + 1, 13, { sirina: uze }) + 1
+        : s.naslovSredina ? p.tekst(s.uputa, A4.w / 2, y + 1, 13, { sirina: D - L }) + 1
         : p.tekst(s.uputa, L, y + 1, 13, { poravnanje: "l", sirina: D - L }) + 1;
     }
     if (s.ime) { sredina ? imeCrta(p, A4.w / 2, y + 4, 70, 11, true) : imeCrta(p, L, y + 4, 70, 11, false); y += 10; }

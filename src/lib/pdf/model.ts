@@ -9,7 +9,7 @@ import { imaOkvir, podrucje, slojevi, type Okvir, type Podrucje } from "../okvir
 import { TEME } from "../teme.ts";
 import { SPREMNICI } from "../spremnici.ts";
 import { prikazSlova } from "../zadaci/slusanje.ts";
-import { rasporedListica, rasporedSlovarice, SLOVARICA_PO_STRANICI, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type OblikSlova, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
+import { rasporedListica, rasporedSlovarice, SLOVARICA_PO_STRANICI, poStraniciListica, VRSTE, zadanaUputa, BOJE_DULJINE, glasSlike, glasoviPozicije, type SlikaPozicije, type RasporedListica, type Razvrstavanje, type TemaRazvrstavanja, type KojeSlovo, type PozicijaGlasa, type Slogovi, type Izmjena, type Listic, type OblikSlova, type FontNaslova, type Odabir, type Percepcija, type PrviGlas, type Povezivanje, type Sadrzaj, type Scena, type Uljez, type Vrsta } from "../zadaci/vrste.ts";
 
 /** Slika na papiru: URL (ili null, tada se u okviru ispiše riječ) i natpis ispod (ili ""). */
 /** `znak`: slovo ili brojka iz kataloga znakova, crta se kao znak u okviru (s izmjenom), ne kao riječ. */
@@ -51,6 +51,9 @@ export interface StranicaPdf {
   uputa?: string;
   /** Crta „Ime: ____" ispod naslova. */
   ime?: boolean;
+  /** Slovarica: naslov (i uputa) u sredini, naslov fontom `fontNaslova` (vrste.ts FONTOVI_NASLOVA). */
+  naslovSredina?: boolean;
+  fontNaslova?: FontNaslova;
   tijelo: TijeloPdf;
   /** Indeksi izvornih stavki zadatka na ovoj stranici (odabir/uljez/percepcija: stavke, slogovi: slike, prvi glas: krugovi, povezivanje: parovi, listić: kartice). */
   indeksi?: number[];
@@ -240,7 +243,9 @@ export function dokumentZadatka(z: { vrsta: Vrsta; naslov: string; uputa: string
 function slozi(z: { vrsta: Vrsta; naslov: string; uputa: string; sadrzaj: Sadrzaj }, rijeci: RijecPdf[], sRijecima: boolean, pozadine: PozadinaPdf[], okvir: Okvir | null): DokumentPdf {
   const naslov = z.naslov || VRSTE[z.vrsta].naziv;
   // Slovarica je plakat, ne listić koji dijete rješava: bez crte za ime.
-  const prva: StranicaPdf = { naslov, uputa: z.uputa || undefined, ime: !(z.vrsta === "listic" && (z.sadrzaj as Listic).slovarica), tijelo: { vrsta: "listic", kartice: [] } };
+  const sl = z.vrsta === "listic" && (z.sadrzaj as Listic).slovarica ? (z.sadrzaj as Listic) : null;
+  const prva: StranicaPdf = { naslov, uputa: z.uputa || undefined, ime: !sl, tijelo: { vrsta: "listic", kartice: [] },
+    ...(sl?.naslov_sredina ? { naslovSredina: true } : {}), ...(sl?.font_naslova ? { fontNaslova: sl.font_naslova } : {}) };
   const o = podrucje(okvir);
   const prostor: ProstorStranica = { W: o.D - o.L, H: (i) => o.dno - o.vrh - visinaZaglavlja(i === 0 ? prva : { tijelo: prva.tijelo }, o) };
   const str = straniceZadatka(z.vrsta, z.sadrzaj, mapaRijeci(rijeci), sRijecima, pozadine, prostor);
@@ -357,7 +362,7 @@ export function rasporedPozicije(n: number, stupaca: number, W: number, H: numbe
  * Visina zaglavlja (naslov, uputa, ime) u mm, kao u ispis-pdf.ts: isti prijelom po riječima (širine slova
  * Nunito iz sirine.ts), redak 1,25 × pt, +1 iza naslova i upute, ime 10, razmak 8.
  */
-export function visinaZaglavlja(s: Pick<StranicaPdf, "naslov" | "uputa" | "ime">, o: Podrucje = podrucje(null)): number {
+export function visinaZaglavlja(s: Pick<StranicaPdf, "naslov" | "uputa" | "ime" | "naslovSredina">, o: Podrucje = podrucje(null)): number {
   const sirina = o.sredina ? 140 : o.D - o.L;
   const visina = (t: string, pt: number, naslov: boolean) => (prelomi(t, (x) => sirinaTeksta(x, pt, naslov), sirina).length * pt * 1.25 * 25.4) / 72 + 1;
   return (s.naslov ? visina(s.naslov, 22, true) : 0) + (s.uputa ? visina(s.uputa, 13, false) : 0) + (s.ime ? 10 : 0) + 8;
