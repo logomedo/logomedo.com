@@ -13,7 +13,7 @@ export const profilJavanSql = (o = "o", k = "k") =>
   `(${o}.osobna_korisnik_id IS NOT NULL AND ${k}.javni_profil = 1 AND ${k}.aktivan = 1
     AND NOT (${o}.handle GLOB 'k[0-9]*' AND substr(${o}.handle, 2) NOT GLOB '*[^0-9]*'))`;
 
-/** Članstva u neobrisanim organizacijama i organizacije čiji je neki Admin prihvaćeni prijatelj. */
+/** Članstva u neobrisanim organizacijama i organizacije kojima je gledatelj prijatelj (odluka 503). */
 export async function ucitajGledatelja(
   s: { uloga: Uloga; korisnikId: number | null },
   db: D1Database = env.DB,
@@ -24,10 +24,16 @@ export async function ucitajGledatelja(
       `SELECT c.org_id, c.uloga FROM clanstva c JOIN organizacije o ON o.id = c.org_id
        WHERE c.korisnik_id = ?1 AND o.obrisan_at IS NULL`,
     ).bind(s.korisnikId),
+    // Osobna organizacija: prijatelji njenog vlasnika (ne i drugih Admina, S6); dodatne (S8): prijatelji bilo
+    // kojeg Admina (odluka 503).
     db.prepare(
-      `SELECT DISTINCT c.org_id FROM prijateljstva p
-       JOIN clanstva c ON c.uloga = 'admin' AND c.korisnik_id = CASE WHEN p.od_id = ?1 THEN p.za_id ELSE p.od_id END
-       WHERE p.status = 'prihvaceno' AND (p.od_id = ?1 OR p.za_id = ?1)`,
+      `WITH f AS (SELECT CASE WHEN od_id = ?1 THEN za_id ELSE od_id END AS id FROM prijateljstva
+                  WHERE status = 'prihvaceno' AND (od_id = ?1 OR za_id = ?1))
+       SELECT o.id AS org_id FROM organizacije o JOIN f ON f.id = o.osobna_korisnik_id
+       UNION
+       SELECT c.org_id FROM clanstva c JOIN f ON f.id = c.korisnik_id
+       JOIN organizacije o ON o.id = c.org_id AND o.osobna_korisnik_id IS NULL
+       WHERE c.uloga = 'admin'`,
     ).bind(s.korisnikId),
   ]);
   return napraviGledatelja(

@@ -8,14 +8,20 @@ import { ucitajGledatelja } from "../../../lib/org/baza";
 import { ucitajProfil } from "../../../lib/org/profil";
 import { jePrivremeniHandle } from "../../../lib/org/handle";
 import { brojBiljeznica, brojZadataka, NAZIV_VIDLJIVOSTI } from "../../../lib/org/zbirke";
+import { stanjePrijateljstva, vlasnikProfila, type StanjePrijateljstva } from "../../../lib/org/prijatelji";
 
 const g = await ucitajGledatelja(Astro.locals.admin!);
 const p = await ucitajProfil(Astro.params.handle ?? "", g);
 if (!p) return new Response("Nema tog profila", { status: 404 });
 const privremeni = jePrivremeniHandle(p.handle);
 const VIDLJIVOST = NAZIV_VIDLJIVOSTI;
-// Mjesta za S5 (prijateljstvo) i S6 (zahtjev za pristup); dok ne postoje, ostaju skrivena.
-const PRIJATELJSTVO = false;
+// Prijateljstvo (S5) samo između osoba: osobna organizacija, ne svoj profil, gledatelj ima redak u `korisnici`.
+const vlasnik = p.osobna && !p.moj ? await vlasnikProfila(p.handle) : null;
+const prijatelj: StanjePrijateljstva | null = vlasnik != null && g.korisnikId != null && vlasnik !== g.korisnikId
+  ? await stanjePrijateljstva(g.korisnikId, vlasnik) : null;
+const natrag = `/admin/o/${p.handle}`;
+const datum = (t: string) => t.slice(0, 10).split("-").reverse().join(". ") + ".";
+// Mjesto za S6 (zahtjev za pristup); dok ne postoji, ostaje skriveno.
 const PRISTUP = false;
 ---
 <AdminOkvir naslov={p.ime} aktivno="profil">
@@ -25,7 +31,24 @@ const PRISTUP = false;
       <p class="podnaslov mono">{privremeni ? "bez imena profila" : `@${p.handle}`}</p>
     </div>
     <div class="radnje">
-      {!p.moj && PRIJATELJSTVO && <button class="gumb tihi" type="button" disabled>Dodaj prijatelja</button>}
+      {prijatelj && (
+        <form method="post" action="/admin/prijatelji" class="prijatelj">
+          <input type="hidden" name="natrag" value={natrag} />
+          {prijatelj.vrsta === "nista" && <><input type="hidden" name="handle" value={p.handle} />
+            <button class="gumb tihi" name="akcija" value="zahtjev" type="submit"><Ikona ime="korisnici" /> Dodaj prijatelja</button></>}
+          {prijatelj.vrsta === "poslan" && <><input type="hidden" name="id" value={prijatelj.id} />
+            <span class="blijedo sitno">Zahtjev poslan</span>
+            <button class="gumb tihi" name="akcija" value="povuci" type="submit">Povuci</button></>}
+          {prijatelj.vrsta === "dolazni" && <><input type="hidden" name="id" value={prijatelj.id} />
+            <span class="blijedo sitno">Želi ti biti prijatelj</span>
+            <button class="gumb" name="akcija" value="prihvati" type="submit">Prihvati</button>
+            <button class="gumb tihi" name="akcija" value="odbij" type="submit">Odbij</button></>}
+          {prijatelj.vrsta === "prijatelji" && <><input type="hidden" name="id" value={prijatelj.id} />
+            <span class="oznaka">Prijatelji</span>
+            <button class="gumb tihi" name="akcija" value="ukloni" type="submit">Ukloni prijatelja</button></>}
+          {prijatelj.vrsta === "odbijen" && <span class="blijedo sitno">Zahtjev nije prihvaćen; novi možeš poslati od {datum(prijatelj.ponovoOd)}</span>}
+        </form>
+      )}
       {!p.moj && PRISTUP && <button class="gumb tihi" type="button" disabled>Zatraži pristup</button>}
       {p.moj && <a class="gumb tihi" href="/admin/postavke#javni-profil"><Ikona ime="postavke" /> Uredi profil</a>}
       <a class="gumb tihi" href="/admin/o"><Ikona ime="trazi" /> Traži logopede</a>
@@ -56,7 +79,8 @@ const PRISTUP = false;
 </AdminOkvir>
 
 <style>
-  .radnje { display: flex; gap: 8px; flex-wrap: wrap; }
+  .radnje { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .prijatelj { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
   .opis-profila { margin: 20px 0 0; padding: 16px 20px; max-width: 640px; white-space: pre-line; line-height: 1.5; }
   .zbirke { margin-top: 20px; max-width: 640px; padding: 20px; }
   .zbirke h2 { margin: 0 0 8px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }

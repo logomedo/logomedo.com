@@ -173,7 +173,7 @@ const poruka = Astro.url.searchParams.has("nova") ? "Zbirka je napravljena. Doda
             <legend>Tko je vidi</legend>
             {VIDLJIVOSTI.map((v) => (
               <label class="kvacica"><input type="radio" name="vidljivost" value={v} checked={zb.vidljivost === v} /> {NAZIV_VIDLJIVOSTI[v]}
-                <span class="blijedo sitno">{v === "privatno" ? "samo članovi organizacije" : v === "prijatelji" ? "članovi i prijatelji (prijatelji stižu uskoro)" : "svi prijavljeni logopedi (uz javni profil)"}</span></label>
+                <span class="blijedo sitno">{v === "privatno" ? "samo članovi organizacije" : v === "prijatelji" ? "članovi i prijatelji vlasnika" : "svi prijavljeni logopedi (uz javni profil)"}</span></label>
             ))}
           </fieldset>
           <button class="gumb glavni" type="submit">Spremi</button>

@@ -12,6 +12,7 @@ import { TRAKE, type Aktivno, type Brojac, type Podrucje, type Stavka, type Trak
 import { pregledFiltar } from "../lib/admin/vlasnistvo";
 import { ZATRAZIO_SLIKE, ZATRAZIO_ZVUKA } from "../lib/zatrazio";
 import { brojNovih } from "../lib/admin/zahtjevi";
+import { brojDolaznih } from "../lib/org/prijatelji";
 import { brojNeprocitanih } from "../lib/poruke";
 import { kvotaIzAdrese, porukaZaKorisnika, preostalo, type StanjeKvote, type VrstaKvote } from "../lib/kvota";
 
@@ -38,13 +39,15 @@ if (admin && podrucje === "sadrzaj") {
 // Novi zahtjevi za pristup (/pristup) i nepročitane poruke (inbox): samo superadmin; u Sadržaju zbroj na gumbu „Uprava”.
 const zahtjeva = admin?.uloga === "superadmin" ? await brojNovih() : 0;
 const neprocitanih = admin?.uloga === "superadmin" ? await brojNeprocitanih() : 0;
+// Dolazni zahtjevi za prijateljstvo (docs/organizacije/, S5), svaka uloga s retkom u `korisnici`.
+const prijatelja = admin && podrucje === "sadrzaj" ? await brojDolaznih(admin.korisnikId) : 0;
 // Logoped vidi koliko mu je AI kredita ostalo (lib/kvota.ts); superadmin je bez limita, pa ništa.
 const kvotaStanje: Record<VrstaKvote, StanjeKvote> | null =
   admin?.uloga === "logoped" && admin.korisnikId !== null ? await preostalo(admin.korisnikId) : null;
 
 const BROJ: Record<Brojac, number> = {
   kandidata: brojevi.kandidata, zvukova: brojevi.zvukova, red: brojevi.uRedu + brojevi.gresaka,
-  zahtjeva, poruka: neprocitanih, uprava: zahtjeva + neprocitanih,
+  zahtjeva, poruka: neprocitanih, uprava: zahtjeva + neprocitanih, prijatelja,
 };
 type Prikaz = { kod: string; href: string; tekst: string; ikona: ComponentProps<typeof Ikona>["ime"]; broj: number; greska?: boolean };
 const prikazi = (s: Stavka): Prikaz => ({

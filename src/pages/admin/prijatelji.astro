@@ -1,0 +1,117 @@
+---
+// Prijatelji (docs/organizacije/, S5, odluke 7 i 500+): dolazni zahtjevi, poslani i prijatelji. Ovdje su i
+// radnje s profila (zahtjev, prihvati, odbij, povuci, ukloni); `natrag` vodi natrag na profil. Pravila
+// stanja su u src/lib/org/prijatelji.ts. E-mail se ne prikazuje.
+import AdminOkvir from "../../components/AdminOkvir.astro";
+import Ikona from "../../components/Ikona.astro";
+import { kad } from "../../lib/katalog";
+import { ucitajGledatelja } from "../../lib/org/baza";
+import { mojiPrijatelji, odgovori, posaljiZahtjev, povuci, ukloni, vlasnikProfila, type Osoba } from "../../lib/org/prijatelji";
+
+const admin = Astro.locals.admin!;
+const ja = admin.korisnikId;
+let greska = "";
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const akcija = String(f.get("akcija") ?? "");
+  const id = Number(f.get("id"));
+  const r = akcija === "zahtjev"
+    ? await posaljiZahtjev(await ucitajGledatelja(admin), (await vlasnikProfila(String(f.get("handle") ?? ""))) ?? 0)
+    : akcija === "prihvati" || akcija === "odbij" ? await odgovori(ja, id, akcija)
+    : akcija === "povuci" ? await povuci(ja, id)
+    : akcija === "ukloni" ? await ukloni(ja, id)
+    : null;
+  if (!r) return new Response("Nepoznata radnja", { status: 400 });
+  if (r.ok) {
+    // Natrag samo na profil (unutarnja adresa), inače na ovu stranicu.
+    const natrag = String(f.get("natrag") ?? "");
+    return Astro.redirect(/^\/admin\/o\/[a-z0-9-]+$/.test(natrag) ? natrag : "/admin/prijatelji", 303);
+  }
+  if (r.status === 404) return new Response(r.greska, { status: 404 });
+  greska = r.greska;
+}
+
+const p = await mojiPrijatelji(ja);
+const profil = (o: Osoba) => `/admin/o/${o.handle}`;
+---
+<AdminOkvir naslov="Prijatelji" aktivno="prijatelji">
+  <div class="naslov">
+    <div>
+      <h1>Prijatelji</h1>
+      <p class="podnaslov">Prijatelji vide tvoje zbirke označene „Prijatelji”. Prijatelja dodaješ s njegova profila.</p>
+    </div>
+    <a class="gumb tihi" href="/admin/o"><Ikona ime="trazi" /> Traži logopede</a>
+  </div>
+
+  {greska && <p class="ploha poruka greska">{greska}</p>}
+
+  {p.dolazni.length > 0 && (
+    <section class="ploha skupina" id="dolazni">
+      <h2>Zahtjevi za tebe <span class="broj">{p.dolazni.length}</span></h2>
+      <ul>
+        {p.dolazni.map((o) => (
+          <li>
+            {/* Bez poveznice: pošiljateljev profil može biti skriven dok zahtjev ne prihvatiš (odluka 504). */}
+            <span><b>{o.ime}</b> {!o.privremeni && <span class="blijedo mono sitno">@{o.handle}</span>}
+              <span class="blijedo sitno">· {kad(o.kad)}</span></span>
+            <form method="post" class="gumbi">
+              <input type="hidden" name="id" value={o.id} />
+              <button class="gumb mali" name="akcija" value="prihvati" type="submit">Prihvati</button>
+              <button class="gumb mali tihi" name="akcija" value="odbij" type="submit">Odbij</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="ploha skupina" id="prijatelji">
+    <h2>Prijatelji <span class="broj">{p.prijatelji.length}</span></h2>
+    {p.prijatelji.length ? (
+      <ul>
+        {p.prijatelji.map((o) => (
+          <li>
+            <span><a href={profil(o)}><b>{o.ime}</b></a> {!o.privremeni && <span class="blijedo mono sitno">@{o.handle}</span>}</span>
+            <form method="post" class="gumbi">
+              <input type="hidden" name="id" value={o.id} />
+              <button class="gumb mali tihi" name="akcija" value="ukloni" type="submit">Ukloni</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    ) : <p class="opis">Još nemaš prijatelja. Nađi logopeda u <a href="/admin/o">traženju</a> i na profilu odaberi „Dodaj prijatelja”.</p>}
+  </section>
+
+  {p.poslani.length > 0 && (
+    <section class="ploha skupina" id="poslani">
+      <h2>Poslani zahtjevi <span class="broj">{p.poslani.length}</span></h2>
+      <ul>
+        {p.poslani.map((o) => (
+          <li>
+            <span><a href={profil(o)}><b>{o.ime}</b></a> {!o.privremeni && <span class="blijedo mono sitno">@{o.handle}</span>}
+              <span class="blijedo sitno">· {kad(o.kad)}</span></span>
+            <form method="post" class="gumbi">
+              <input type="hidden" name="id" value={o.id} />
+              <button class="gumb mali tihi" name="akcija" value="povuci" type="submit">Povuci</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+</AdminOkvir>
+
+<style>
+  .skupina { margin-top: 20px; max-width: 640px; padding: 20px; }
+  .skupina h2 { margin: 0 0 8px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .skupina .broj { color: var(--blijedo); font-weight: 400; }
+  .skupina ul { list-style: none; margin: 0; padding: 0; }
+  .skupina li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; }
+  .skupina li + li { border-top: 1px solid var(--rub); }
+  .skupina li a { text-decoration: none; } .skupina li a:hover { text-decoration: underline; }
+  .gumbi { display: flex; gap: 8px; margin: 0; }
+  .opis { color: var(--blijedo); font-size: .92rem; margin: 0; }
+  .poruka { margin-top: 16px; max-width: 640px; padding: 12px 16px; }
+  .poruka.greska { color: var(--greska); }
+</style>

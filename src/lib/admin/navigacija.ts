@@ -4,7 +4,7 @@
 
 export type Podrucje = "sadrzaj" | "uprava";
 
-export type Brojac = "kandidata" | "zvukova" | "red" | "zahtjeva" | "poruka" | "uprava";
+export type Brojac = "kandidata" | "zvukova" | "red" | "zahtjeva" | "poruka" | "uprava" | "prijatelja";
 
 export type Stavka = {
   kod: string;
@@ -54,6 +54,8 @@ export const TRAKE = {
       { kod: "uprava", href: "/admin/uprava", tekst: "Uprava", ikona: "uprava", brojac: "uprava" },
       // Profil (docs/organizacije/, S3): /admin/o/ja preusmjerava na /admin/o/<handle>.
       { kod: "profil", href: "/admin/o/ja", tekst: "Moj profil", ikona: "profil" },
+      // Prijatelji (docs/organizacije/, S5): dolazni zahtjevi, poslani, prijatelji; broj = dolazni.
+      { kod: "prijatelji", href: "/admin/prijatelji", tekst: "Prijatelji", ikona: "korisnici", brojac: "prijatelja" },
       postavke,
     ],
   },

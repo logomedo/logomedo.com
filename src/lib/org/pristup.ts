@@ -15,7 +15,10 @@ export interface Gledatelj {
   korisnikId: number | null;
   /** org_id → uloga, samo neobrisane organizacije. */
   clanstva: ReadonlyMap<number, UlogaOrg>;
-  /** Organizacije u kojima je neki Admin gledateljev prihvaćeni prijatelj (odluka 105). */
+  /**
+   * Organizacije kojima je gledatelj prijatelj (odluke 105, 503): osobna čiji je vlasnik gledateljev prihvaćeni
+   * prijatelj; dodatna (S8) kad je to neki njen Admin.
+   */
   prijateljskeOrg: ReadonlySet<number>;
 }
 
@@ -64,7 +67,7 @@ export function imaUlogu(g: Gledatelj, orgId: number | null, najmanje: UlogaOrg)
   return u != null && RANG[u] >= RANG[najmanje];
 }
 
-/** Prijatelj organizacije = prijatelj nekog njenog Admina (osobna: njenog vlasnika). Ne daje članstvo. */
+/** Prijatelj organizacije = prijatelj vlasnika osobne, ili nekog Admina dodatne (odluka 503). Ne daje članstvo. */
 export function jePrijatelj(g: Gledatelj, orgId: number | null): boolean {
   return orgId != null && g.prijateljskeOrg.has(orgId);
 }

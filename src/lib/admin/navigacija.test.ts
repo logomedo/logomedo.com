@@ -23,7 +23,7 @@ test("skupine Uprave su sve pod /admin/uprava, dakle samo superadmin", () => {
 
 test("logoped u Sadržaju vidi skupine i postavke, ali ne gumb Uprava", () => {
   const vidi = stavkeTrake(TRAKE.sadrzaj).filter((s) => smijeNa("logoped", s.href)).map((s) => s.kod);
-  for (const k of ["pregled", "zvukovi", "katalog", "predlosci", "zadaci", "biljeznice", "zbirke", "aktivnost", "profil", "postavke"]) assert.ok(vidi.includes(k), k);
+  for (const k of ["pregled", "zvukovi", "katalog", "predlosci", "zadaci", "biljeznice", "zbirke", "aktivnost", "profil", "prijatelji", "postavke"]) assert.ok(vidi.includes(k), k);
   for (const k of ["uprava", "red", "prompt"]) assert.ok(!vidi.includes(k), k);
 });
 
