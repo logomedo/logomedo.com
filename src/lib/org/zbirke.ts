@@ -59,7 +59,7 @@ export interface ZbirkaRed {
   profil_javan: number;
 }
 
-const SQL_ZBIRKA = `SELECT z.id, z.org_id, z.handle, z.naziv, z.opis, z.vidljivost, z.autor_id, z.updated_at, z.obrisan_at,
+export const SQL_ZBIRKA = `SELECT z.id, z.org_id, z.handle, z.naziv, z.opis, z.vidljivost, z.autor_id, z.updated_at, z.obrisan_at,
     o.handle AS org_handle, o.obrisan_at AS org_obrisan_at, COALESCE(o.naziv, NULLIF(trim(k.ime), ''), o.handle) AS org_ime,
     ${profilJavanSql()} AS profil_javan
   FROM zbirke z JOIN organizacije o ON o.id = z.org_id LEFT JOIN korisnici k ON k.id = o.osobna_korisnik_id`;
@@ -68,14 +68,15 @@ const BROJEVI = `(SELECT COUNT(*) FROM zbirka_stavke s JOIN zadaci t ON t.id = s
       WHERE s.zbirka_id = z.id) AS zadataka,
     (SELECT COUNT(*) FROM zbirka_stavke s WHERE s.zbirka_id = z.id AND s.biljeznica_id IS NOT NULL) AS biljeznica`;
 
-const redPoId = (id: number, db: D1Database) => db.prepare(`${SQL_ZBIRKA} WHERE z.id = ?`).bind(id).first<ZbirkaRed>();
+/** Zbirka po id-u s poljima za pristup (bez provjere prava). */
+export const zbirkaPoId = (id: number, db: D1Database = env.DB) => db.prepare(`${SQL_ZBIRKA} WHERE z.id = ?`).bind(id).first<ZbirkaRed>();
 
 /**
  * Zbirka za izmjenu: 404 ako je nema ili je gledatelj ne smije vidjeti, 403 ako vidi, a ne smije pisati.
  * Obrisanu vide samo Write/Admin i superadmin (odluka 106), pa je Read i ostalima 404.
  */
 async function zaPisanje(id: number, g: Gledatelj, db: D1Database): Promise<ZbirkaRed | Greska> {
-  const z = await redPoId(id, db);
+  const z = await zbirkaPoId(id, db);
   if (!z || !smijeVidjetiZbirku(g, z)) return NEMA;
   if (!smijePisati(g, z)) return NE_SMIJE;
   return z;
@@ -119,7 +120,7 @@ function srediUnos(u: Unos): Sredeno | Greska {
 }
 
 /** Prva slobodna adresa u organizaciji: `osnova`, `osnova-2`, `osnova-3`… */
-async function slobodnaAdresa(orgId: number, osnova: string, osimId: number | null, db: D1Database): Promise<string> {
+export async function slobodnaAdresa(orgId: number, osnova: string, osimId: number | null, db: D1Database): Promise<string> {
   const { results } = await db.prepare("SELECT handle FROM zbirke WHERE org_id = ? AND id IS NOT ?").bind(orgId, osimId).all<{ handle: string }>();
   const zauzete = new Set(results.map((r) => r.handle));
   if (!zauzete.has(osnova) && !REZERVIRANO_ZBIRKE.has(osnova)) return osnova;
