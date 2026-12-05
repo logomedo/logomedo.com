@@ -68,7 +68,9 @@ export const TRAKE = {
         { kod: "poruke", href: "/admin/uprava/poruke", tekst: "Poruke", ikona: "poruke", brojac: "poruka" },
       ] },
     ],
-    alati: [],
+    alati: [
+      { kod: "kljucevi", href: "/admin/uprava/kljucevi", tekst: "API ključevi", ikona: "postavke" },
+    ],
     dno: [
       { kod: "sadrzaj", href: "/admin", tekst: "Natrag na sadržaj", ikona: "natrag" },
       postavke,

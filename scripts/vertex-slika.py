@@ -6,7 +6,8 @@
 Na stdout ispiše putanju spremljene slike (ekstenzija prema MIME-u).
 Izlazni kodovi: 0 slika, 2 kvota/rate limit (429, posao natrag u red),
 3 privremena greška (5xx, mreža), 4 istekao/neispravan token (401, posao natrag u red),
-1 sve ostalo (blokada, nema slike, 4xx). IMAGE_RECITATION se prvo ponovi
+5 račun ili ovlasti projekta (403: billing isključen, API nije uključen, račun bez dozvole; runner
+blokira taj ključ, docs/kljucevi.md, i vraća posao u red), 1 sve ostalo (blokada, nema slike, 4xx). IMAGE_RECITATION se prvo ponovi
 s drugim seedom (do 2 puta) prije nego postane 1.
 Poruka greške ide na stderr, jedan red.
 
@@ -84,7 +85,7 @@ def jedan(url: str, token: str, dijelovi: list, izlaz: str, seed: int | None) ->
         except Exception:
             pass
         print(f"vertex HTTP {e.code}: {poruka[:300]}", file=sys.stderr)
-        return (2 if e.code == 429 else 4 if e.code == 401 else 3 if e.code >= 500 else 1), ""
+        return (2 if e.code == 429 else 4 if e.code == 401 else 5 if e.code == 403 else 3 if e.code >= 500 else 1), ""
     except (urllib.error.URLError, TimeoutError) as e:
         print(f"vertex mreža: {e}", file=sys.stderr)
         return 3, ""

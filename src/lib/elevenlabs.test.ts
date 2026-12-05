@@ -13,8 +13,9 @@ test("neplaćena pretplata je greška računa i privremena", () => {
   assert.ok(e.privremena);
 });
 
-test("obična 401 i 422 nisu privremene, 429 i 5xx jesu", () => {
-  assert.equal(new GreskaElevenLabs(401, "x", razloziGresku('{"detail":{"status":"invalid_api_key","message":"bad"}}').kod).privremena, false);
+test("opozvan ključ čeka zamjenu (rotacija); 422 nije privremena, 429 i 5xx jesu", () => {
+  assert.ok(new GreskaElevenLabs(401, "x", razloziGresku('{"detail":{"status":"invalid_api_key","message":"bad"}}').kod).privremena);
+  assert.equal(new GreskaElevenLabs(401, "x", "missing_permissions").privremena, false);
   assert.equal(new GreskaElevenLabs(422, "x").privremena, false);
   assert.ok(new GreskaElevenLabs(429, "x").privremena);
   assert.ok(new GreskaElevenLabs(503, "x").privremena);

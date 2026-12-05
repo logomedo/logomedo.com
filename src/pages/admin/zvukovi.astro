@@ -13,7 +13,7 @@ import {
   type TabIzgovora,
 } from "../../lib/zvukovi";
 import { KvotaPrekoracena } from "../../lib/kvota";
-import { pretplataKes, zastojRacuna } from "../../lib/elevenlabs";
+import { zastojIzgovora } from "../../lib/elevenlabs";
 import { IZGOVOR_VEC_ODOBREN } from "../../lib/zvukovi";
 import { pregledFiltar } from "../../lib/admin/vlasnistvo";
 import { imenaKorisnika, posiljateljiNaPregledu } from "../../lib/zatrazio";
@@ -70,17 +70,16 @@ if (Astro.request.method === "POST") {
   return Astro.redirect(u.pathname + u.search, 303);
 }
 
-const [brojevi, skupine, greske, glas, imena, posiljatelji, plan] = await Promise.all([
+const [brojevi, skupine, greske, glas, imena, posiljatelji, zastoj] = await Promise.all([
   brojeviIzgovora(vidi),
   tab === "greske" ? Promise.resolve([]) : skupineIzgovora(tab, vidi),
   tab === "greske" ? greskeIzgovora(email) : Promise.resolve([]),
   postavka("zvuk_glas"),
   superadmin ? imenaKorisnika() : Promise.resolve(new Map<string, string>()),
   superadmin ? posiljateljiNaPregledu() : Promise.resolve([]),
-  pretplataKes(),
+  // Račun ElevenLabsa zaustavljen (neplaćeno, znakovi, ključ): novi izgovori čekaju u redu, odobreni se i dalje čuju.
+  zastojIzgovora(),
 ]);
-// Račun ElevenLabsa zaustavljen (neplaćeno, znakovi): novi izgovori čekaju u redu, odobreni se i dalje čuju.
-const zastoj = zastojRacuna(plan);
 const zaFiltar = posiljatelji.filter((p) => p.zvukovi > 0 || p.email === korisnik?.toLowerCase());
 const poslao = (z: { zatrazio: string | null }) => (z.zatrazio ? imena.get(z.zatrazio) ?? z.zatrazio : "nepoznato");
 const imeGlasa = glas
@@ -109,7 +108,7 @@ const provjera = (z: { provjera: string; prijepis: string | null }) =>
   {zastoj && (
     <p class="ploha obavijest zastoj" role="alert">
       <b>Nove snimke izgovora trenutno se ne rade.</b> Što je već odobreno, djeca i dalje čuju; novo čeka u redu i snimit će se samo kad se sredi.
-      {superadmin && <> ElevenLabs: {zastoj}. Nakon plaćanja na elevenlabs.io klikni „Pogurni red” u tabu Nije uspjelo.</>}
+      {superadmin && <> ElevenLabs: {zastoj}. Plati na elevenlabs.io ili dodaj drugi ključ u <a href="/admin/uprava/kljucevi">Upravi → API ključevi</a>, pa klikni „Pogurni red” u tabu Nije uspjelo.</>}
     </p>
   )}
   {poruka && <p class="ploha obavijest" role="status">{poruka}</p>}

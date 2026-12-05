@@ -10,6 +10,7 @@ Aplikacija (Astro 7 + Cloudflare Workers + D1 + R2). Radni prostor iznad (`..`) 
 - Slike generira `scripts/runner.sh` (Vertex AI, `gemini-nano-banana-2.1`). Ne pokretati ga u petlji iz Claude
   sesije s notifikacijama po slici: katalog ima 428 riječi, a Vertex se plaća.
 - Izgovor (ElevenLabs) radi sam Worker kroz Cloudflare Queue, bez runnera: `docs/zvukovi.md`.
+- API ključevi (ElevenLabs i Vertex): rotacija i opseg globalno/korisnik/organizacija, Uprava → API ključevi: `docs/kljucevi.md`.
 - Klon glasa (ElevenLabs Instant, /admin/zvukovi/klonovi, samo superadmin): `docs/klon-glasa.md`.
 - Cijene (`/cijene`) i pogodnosti nakon bete (`/admin/uprava/pogodnosti`, uz „Odobri” na zahtjevima): `docs/pogodnosti.md`.
 - Kuponi na `/pristup` (`?kupon=KOD`, auto-odobravanje bez „Odobri”, `/admin/uprava/kuponi`): `docs/kuponi.md`.

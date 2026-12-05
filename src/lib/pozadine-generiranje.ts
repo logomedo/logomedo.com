@@ -5,6 +5,7 @@ import { redPauziran } from "./postavke";
 import { stvori, ucitajSliku, type Orijentacija } from "./pozadine";
 import { zazvoni } from "./runner-zvono";
 import { batchSKvotom, provjeri } from "./kvota";
+import { vertexZa, type OdabranVertex } from "./kljucevi";
 
 const DB = () => env.DB;
 const ZASTARIO_MIN = 15;
@@ -132,6 +133,7 @@ export async function ponovi(pozadinaId: number, email: string): Promise<boolean
 
 export interface PosaoZaRunner {
   id: number; vrsta: "pozadina"; rijec: string; stil: string; prompt: string; izvor: string; aspekt: string; pokusaji: number;
+  vertex: OdabranVertex | null;
 }
 
 /** Runner: sljedeći posao situacije (prije riječi, jer admin čeka na stranici). */
@@ -148,13 +150,13 @@ export async function uzmiPozadinu(): Promise<PosaoZaRunner | null> {
   const p = await DB().prepare(
     `UPDATE pozadina_generiranja SET status = 'radi', uzeto_at = datetime('now'), pokusaji = pokusaji + 1
      WHERE id = (SELECT id FROM pozadina_generiranja WHERE status = 'ceka' ORDER BY id LIMIT 1) AND status = 'ceka'
-     RETURNING id, pozadina_id, izvor_kljuc, aspekt, prompt, pokusaji`,
-  ).first<{ id: number; pozadina_id: number; izvor_kljuc: string; aspekt: string; prompt: string; pokusaji: number }>();
+     RETURNING id, pozadina_id, izvor_kljuc, aspekt, prompt, pokusaji, zatrazio`,
+  ).first<{ id: number; pozadina_id: number; izvor_kljuc: string; aspekt: string; prompt: string; pokusaji: number; zatrazio: string }>();
   if (!p) return null;
   const n = await DB().prepare("SELECT naziv FROM pozadine WHERE id = ?").bind(p.pozadina_id).first<{ naziv: string }>();
   return {
     id: p.id, vrsta: "pozadina", rijec: `situacija ${n?.naziv ?? p.pozadina_id}`, stil: "", prompt: p.prompt,
-    izvor: `/cdn/${p.izvor_kljuc}`, aspekt: p.aspekt, pokusaji: p.pokusaji,
+    izvor: `/cdn/${p.izvor_kljuc}`, aspekt: p.aspekt, pokusaji: p.pokusaji, vertex: await vertexZa({ email: p.zatrazio }),
   };
 }
 

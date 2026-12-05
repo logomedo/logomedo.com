@@ -12,6 +12,7 @@ import { dimenzije } from "./dimenzije";
 import { batchSKvotom, KvotaPrekoracena, platitelj, provjeri } from "./kvota";
 import { adminEmails } from "./admin/sesija";
 import { zabranaNoveRijeci } from "./nepozeljne";
+import { vertexZa, type OdabranVertex } from "./kljucevi";
 
 const ZASTARIO_MIN = 15;
 const MAX_POKUSAJA = 3;
@@ -105,7 +106,8 @@ export async function neuspjeleURed(email: string): Promise<number> {
 const IMA_NOVIJU = `EXISTS (SELECT 1 FROM slike s WHERE s.rijec_id = x.rijec_id AND s.stil_id = x.stil_id
   AND s.status IN ('odobrena', 'kandidat') AND s.created_at > x.created_at)`;
 
-export interface Posao { id: number; prompt: string; rijec: string; slug: string; stil: string; pokusaji: number }
+/** `vertex`: projekt i gcloud račun za ovaj posao (docs/kljucevi.md); null = runnerove zadane postavke. */
+export interface Posao { id: number; prompt: string; rijec: string; slug: string; stil: string; pokusaji: number; vertex: OdabranVertex | null }
 
 /**
  * Uzima najstariji posao. Zaglavljeni ('radi' > 15 min) prvo se vraćaju u red. Dok je red pauziran
@@ -129,13 +131,13 @@ export async function uzmi(): Promise<Posao | null> {
   const p = await db.prepare(
     `UPDATE generiranja SET status = 'radi', uzeto_at = datetime('now'), pokusaji = pokusaji + 1, sistemski = ?, sistemski_verzija = ?
      WHERE id = (SELECT id FROM generiranja WHERE status = 'ceka' ORDER BY prioritet DESC, id LIMIT 1) AND status = 'ceka'
-     RETURNING id, rijec_id, stil_id, prompt, pokusaji`,
-  ).bind(sistemski, verzija).first<{ id: number; rijec_id: number; stil_id: number; prompt: string; pokusaji: number }>();
+     RETURNING id, rijec_id, stil_id, prompt, pokusaji, zatrazio`,
+  ).bind(sistemski, verzija).first<{ id: number; rijec_id: number; stil_id: number; prompt: string; pokusaji: number; zatrazio: string }>();
   if (!p) return null;
   const r = await db.prepare(
     "SELECT r.rijec, r.slug, s.kod AS stil FROM rijeci r, stilovi s WHERE r.id = ? AND s.id = ?",
   ).bind(p.rijec_id, p.stil_id).first<{ rijec: string; slug: string; stil: string }>();
-  return { id: p.id, prompt: spojiPrompt(p.prompt, sistemski), pokusaji: p.pokusaji, ...r! };
+  return { id: p.id, prompt: spojiPrompt(p.prompt, sistemski), pokusaji: p.pokusaji, ...r!, vertex: await vertexZa({ email: p.zatrazio }) };
 }
 
 export const MIME: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };

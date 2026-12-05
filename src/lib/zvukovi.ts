@@ -152,8 +152,8 @@ export async function obradi(posaoId: number): Promise<void> {
   const db = env.DB;
   const p = await db.prepare(
     `UPDATE zvuk_generiranja SET status = 'radi', uzeto_at = datetime('now') WHERE id = ? AND status = 'ceka'
-     RETURNING id, kljuc, izgovor, pokusaji, varijante`,
-  ).bind(posaoId).first<{ id: number; kljuc: string; izgovor: string; pokusaji: number; varijante: number }>();
+     RETURNING id, kljuc, izgovor, pokusaji, varijante, zatrazio`,
+  ).bind(posaoId).first<{ id: number; kljuc: string; izgovor: string; pokusaji: number; varijante: number; zatrazio: string }>();
   if (!p) return;   // već obrađen ili obrisan
 
   const glas = (await postavka("zvuk_glas")).trim();
@@ -164,16 +164,18 @@ export async function obradi(posaoId: number): Promise<void> {
     return;
   }
   const nacini = naciniZa(p.kljuc, model);
+  // Ključ po onome tko je zatražio (docs/kljucevi.md): njegov ili organizacijin, inače globalni.
+  const za = { email: p.zatrazio };
 
   let pokusaji = p.pokusaji;
   try {
     while (pokusaji < Math.min(MAX_POKUSAJA, nacini.length)) {
       const nacin = nacini[pokusaji];
-      const mp3 = await snimi(p.izgovor, glas, nacin);
+      const mp3 = await snimi(p.izgovor, glas, nacin, za);
       pokusaji++;
       await db.prepare("UPDATE zvuk_generiranja SET pokusaji = ? WHERE id = ?").bind(pokusaji, p.id).run();
       let prijepis: string | null = null;
-      try { prijepis = await prepisi(mp3); } catch (e) { console.error(`STT posao ${p.id}: ${e}`); }
+      try { prijepis = await prepisi(mp3, undefined, za); } catch (e) { console.error(`STT posao ${p.id}: ${e}`); }
       const s = prijepis === null ? null : slicnost(p.kljuc, prijepis);
       const ok = prijepis === null || prolazi(p.kljuc, prijepis);
       // Varijante idu čovjeku sve; inače STT razlika = automatski odbijeno i sljedeći način.

@@ -1,0 +1,227 @@
+---
+// API ključevi pružatelja (docs/kljucevi.md): rotacija ElevenLabs i Vertex ključeva, opseg globalno ili po
+// korisniku (organizacija kad dođe lanac organizacija). Samo superadmin (Uprava). ElevenLabs ključ se sprema
+// šifriran i nikad se više ne prikazuje; Vertex je projekt + gcloud račun prijavljen na runneru.
+import AdminOkvir from "../../../components/AdminOkvir.astro";
+import Ikona from "../../../components/Ikona.astro";
+import { kad } from "../../../lib/katalog";
+import { smije } from "../../../lib/admin/ovlasti";
+import { dodaj, desifriraj, obrisi, odblokiraj, postaviAktivan, prioritet, svi, type ApiKljuc } from "../../../lib/kljucevi";
+import { pretplata, zastojRacuna } from "../../../lib/elevenlabs";
+import { env } from "cloudflare:workers";
+
+const s = Astro.locals.admin;
+if (!s || !smije(s.uloga, "korisnici")) return new Response("Zabranjeno", { status: 403 });
+
+const PORUKE: Record<string, string> = {
+  dodan: "Ključ je dodan. Novi pozivi ga koriste odmah (veći prioritet ide prvi).",
+  promijenjen: "Ključ je promijenjen.", obrisan: "Ključ je obrisan.", odblokiran: "Blokada je skinuta.",
+};
+let poruka: string | null = PORUKE[Astro.url.searchParams.get("ok") ?? ""] ?? null;
+let greska: string | null = null;
+let unos = { pruzatelj: "elevenlabs", naziv: "", opseg: "globalno", opsegId: "", tajna: "", projekt: "", racun: "", prioritet: "0" };
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const akcija = String(f.get("akcija") ?? "");
+  const id = Number(f.get("id"));
+  const natrag = (ok: string) => Astro.redirect(`/admin/uprava/kljucevi?ok=${ok}`, 303);
+  try {
+    if (akcija === "dodaj") {
+      unos = {
+        pruzatelj: String(f.get("pruzatelj") ?? ""), naziv: String(f.get("naziv") ?? ""), opseg: String(f.get("opseg") ?? ""),
+        opsegId: String(f.get("opsegId") ?? ""), tajna: String(f.get("tajna") ?? ""), projekt: String(f.get("projekt") ?? ""),
+        racun: String(f.get("racun") ?? ""), prioritet: String(f.get("prioritet") ?? "0"),
+      };
+      const r = await dodaj(unos, s.email);
+      if (r.ok) return natrag("dodan");
+      greska = r.greska;
+    } else if (akcija === "aktivan" && await postaviAktivan(id, f.get("aktivan") === "1")) return natrag("promijenjen");
+    else if (akcija === "prioritet" && await prioritet(id, Number(f.get("prioritet")))) return natrag("promijenjen");
+    else if (akcija === "odblokiraj" && await odblokiraj(id)) return natrag("odblokiran");
+    else if (akcija === "obrisi" && await obrisi(id)) return natrag("obrisan");
+    else greska = "Nepoznata radnja ili ključ.";
+  } catch (e) {
+    greska = e instanceof Error ? e.message : String(e);
+  }
+  unos.tajna = "";   // ključ se ne vraća u obrazac
+  poruka = null;
+  Astro.response.status = 400;
+}
+
+const kljucevi = await svi();
+const sada = new Date().toISOString().slice(0, 19).replace("T", " ");
+const blokiran = (k: ApiKljuc) => !!k.blokiran_do && k.blokiran_do > sada;
+// Stanje pretplate za svaki aktivni ElevenLabs ključ (user/subscription); greška šifre = ključ neupotrebljiv.
+const stanjeEL = new Map<number, string>(await Promise.all(
+  kljucevi.filter((k) => k.pruzatelj === "elevenlabs" && k.aktivan).map(async (k): Promise<[number, string]> => {
+    try {
+      const p = await pretplata(await desifriraj(k.tajna!));
+      if (!p) return [k.id, "stanje nepoznato (ključ bez user_read)"];
+      return [k.id, zastojRacuna(p) ?? `${p.tier}: ${p.character_count.toLocaleString("hr")} / ${p.character_limit.toLocaleString("hr")} znakova`];
+    } catch { return [k.id, "ne mogu dešifrirati (promijenjen KLJUCEVI_TAJNA?)"]; }
+  }),
+));
+const opseg = (k: ApiKljuc) => (k.opseg === "globalno" ? "Globalno" : k.opseg === "korisnik" ? `Korisnik ${k.opseg_id}` : `Organizacija ${k.opseg_id}`);
+const imaTajnu = !!(env as { KLJUCEVI_TAJNA?: string }).KLJUCEVI_TAJNA;
+const bezEL = !kljucevi.some((k) => k.pruzatelj === "elevenlabs" && k.aktivan);
+const bezVertex = !kljucevi.some((k) => k.pruzatelj === "vertex" && k.aktivan);
+---
+<AdminOkvir naslov="API ključevi" podrucje="uprava" aktivno="kljucevi">
+  <div class="naslov">
+    <div>
+      <h1>API ključevi</h1>
+      <p class="podnaslov">Ključevi za izgovor (ElevenLabs) i slike (Vertex AI). Kad ključ padne zbog računa (neplaćeno, potrošeno,
+        opozvan ključ), preskače se sat vremena i posao preuzima sljedeći. Ključ za korisnika vrijedi samo za njegove poslove
+        i nikad ne pada na globalni; organizacije dolaze s lancem organizacija.</p>
+    </div>
+  </div>
+
+  {poruka && <p class="poruka ok" role="status">{poruka}</p>}
+  {greska && <p class="poruka greska" role="alert" id="greska">{greska}</p>}
+  {!imaTajnu && <p class="poruka greska" role="alert">Nema secreta KLJUCEVI_TAJNA: ElevenLabs ključ se ne može spremiti (docs/kljucevi.md).</p>}
+  <p class="ploha sitno rezerva">
+    {bezEL ? <>ElevenLabs: nema aktivnog ključa ovdje, koristi se secret <code>ELEVENLABS_API_KEY</code>.</> : <>ElevenLabs: koriste se ključevi ispod; secret <code>ELEVENLABS_API_KEY</code> se ne koristi.</>}
+    <br />
+    {bezVertex ? <>Vertex: nema aktivnog ključa ovdje, runner koristi svoje <code>VERTEX_PROJECT</code> i <code>VERTEX_ACCOUNT</code>.</> : <>Vertex: runner dobiva projekt i račun s posla; račun mora biti prijavljen u gcloud na runneru.</>}
+  </p>
+
+  <h2 class="podnaslov-popisa">Ključevi ({kljucevi.length})</h2>
+  {kljucevi.length === 0 ? <p class="blijedo">Još nema ključeva.</p> : (
+    <div class="ploha tablica">
+      <table id="kljucevi">
+        <thead><tr><th>Ključ</th><th>Opseg</th><th>Prioritet</th><th>Stanje</th><th></th></tr></thead>
+        <tbody>
+          {kljucevi.map((k) => (
+            <tr data-id={k.id}>
+              <td><b>{k.naziv}</b><br />
+                <span class="sitno blijedo">{k.pruzatelj === "elevenlabs" ? <>ElevenLabs …{k.zavrsetak}</> : <>Vertex {k.projekt}<br />{k.racun}</>}</span></td>
+              <td class="sitno">{opseg(k)}</td>
+              <td>
+                <form method="post" class="red">
+                  <input type="hidden" name="akcija" value="prioritet" /><input type="hidden" name="id" value={k.id} />
+                  <input type="number" name="prioritet" value={k.prioritet} min="-1000" max="1000" aria-label={`Prioritet ${k.naziv}`} />
+                  <button class="gumb mali" type="submit">Spremi</button>
+                </form>
+              </td>
+              <td class="sitno">
+                <span class:list={["stanje", { radi: k.aktivan && !blokiran(k), pao: blokiran(k) }]}>
+                  {!k.aktivan ? "isključen" : blokiran(k) ? `blokiran do ${kad(k.blokiran_do!)}` : "radi"}</span>
+                {stanjeEL.has(k.id) && <><br />{stanjeEL.get(k.id)}</>}
+                {k.zadnja_greska && <><br /><span class="blijedo">Zadnja greška {kad(k.zadnja_greska_at!)}: {k.zadnja_greska}</span></>}
+                {k.zadnja_upotreba_at && <><br /><span class="blijedo">Zadnja upotreba {kad(k.zadnja_upotreba_at)}</span></>}
+              </td>
+              <td class="akcije">
+                {blokiran(k) && (
+                  <form method="post"><input type="hidden" name="akcija" value="odblokiraj" /><input type="hidden" name="id" value={k.id} />
+                    <button class="gumb mali" type="submit">Skini blokadu</button></form>
+                )}
+                <form method="post">
+                  <input type="hidden" name="akcija" value="aktivan" /><input type="hidden" name="id" value={k.id} />
+                  <input type="hidden" name="aktivan" value={k.aktivan ? "0" : "1"} />
+                  <button class="gumb mali" type="submit">{k.aktivan ? "Isključi" : "Uključi"}</button>
+                </form>
+                {!k.aktivan && (
+                  <form method="post" data-potvrdi={`Obrisati ključ „${k.naziv}”?`}>
+                    <input type="hidden" name="akcija" value="obrisi" /><input type="hidden" name="id" value={k.id} />
+                    <button class="gumb mali opasno" type="submit">Obriši</button>
+                  </form>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )}
+
+  <form method="post" class="ploha obrazac" id="dodaj">
+    <input type="hidden" name="akcija" value="dodaj" />
+    <h2>Novi ključ</h2>
+    <div class="polja">
+      <div>
+        <label for="k-pruzatelj">Pružatelj</label>
+        <select id="k-pruzatelj" name="pruzatelj">
+          <option value="elevenlabs" selected={unos.pruzatelj === "elevenlabs"}>ElevenLabs (izgovor)</option>
+          <option value="vertex" selected={unos.pruzatelj === "vertex"}>Vertex AI (slike)</option>
+        </select>
+      </div>
+      <div>
+        <label for="k-naziv">Naziv</label>
+        <input id="k-naziv" type="text" name="naziv" required maxlength="80" value={unos.naziv} placeholder="npr. ElevenLabs Creator, prosinac" />
+      </div>
+      <div>
+        <label for="k-opseg">Opseg</label>
+        <select id="k-opseg" name="opseg">
+          <option value="globalno" selected={unos.opseg === "globalno"}>Globalno (svi)</option>
+          <option value="korisnik" selected={unos.opseg === "korisnik"}>Jedan korisnik</option>
+        </select>
+      </div>
+      <div data-za-opseg>
+        <label for="k-opsegId">E-mail korisnika</label>
+        <input id="k-opsegId" type="email" name="opsegId" value={unos.opsegId} placeholder="logoped@primjer.hr" />
+      </div>
+      <div>
+        <label for="k-prioritet">Prioritet</label>
+        <input id="k-prioritet" type="number" name="prioritet" min="-1000" max="1000" value={unos.prioritet} />
+      </div>
+      <div class="sire" data-za="elevenlabs">
+        <label for="k-tajna">ElevenLabs API ključ</label>
+        <input id="k-tajna" type="password" name="tajna" autocomplete="off" spellcheck="false" placeholder="sk_…" />
+      </div>
+      <div data-za="vertex">
+        <label for="k-projekt">GCP projekt</label>
+        <input id="k-projekt" type="text" name="projekt" value={unos.projekt} spellcheck="false" placeholder="project-…" />
+      </div>
+      <div data-za="vertex">
+        <label for="k-racun">gcloud račun</label>
+        <input id="k-racun" type="text" name="racun" value={unos.racun} spellcheck="false" placeholder="ime@domena.com" />
+      </div>
+    </div>
+    <p class="blijedo sitno">ElevenLabs ključ se sprema šifriran i više se ne prikazuje (samo zadnja 4 znaka). Klon glasa postoji samo
+      na računu na kojem je napravljen: s ključem drugog računa izgovor klonom ne radi. Vertex račun mora biti prijavljen na runneru
+      (<code>gcloud auth login</code>) i imati ulogu Vertex AI User na projektu.</p>
+    <div><button class="gumb glavni mali" type="submit"><Ikona ime="plus" /> Dodaj</button></div>
+  </form>
+</AdminOkvir>
+<script>
+  // Polja samo za odabranog pružatelja i opseg.
+  const f = document.querySelector<HTMLFormElement>("#dodaj")!;
+  const osvjezi = () => {
+    const p = (f.querySelector("#k-pruzatelj") as unknown as HTMLSelectElement).value;
+    const o = (f.querySelector("#k-opseg") as unknown as HTMLSelectElement).value;
+    f.querySelectorAll<HTMLElement>("[data-za]").forEach((el) => { el.hidden = el.dataset.za !== p; });
+    f.querySelectorAll<HTMLElement>("[data-za-opseg]").forEach((el) => { el.hidden = o === "globalno"; });
+  };
+  f.addEventListener("change", osvjezi);
+  osvjezi();
+  document.querySelectorAll<HTMLFormElement>("form[data-potvrdi]").forEach((x) =>
+    x.addEventListener("submit", (e) => { if (!confirm(x.dataset.potvrdi!)) e.preventDefault(); }));
+</script>
+<style>
+  .poruka { margin: 12px 0 0; font-weight: 600; font-size: .9rem; }
+  .poruka.ok { color: var(--uspjeh); }
+  .poruka.greska { color: var(--greska); }
+  .sitno { font-size: .82rem; margin: 0; }
+  .rezerva { margin-top: 16px; padding: 12px 16px; }
+  .obrazac { margin-top: 24px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+  .obrazac h2 { margin: 0; font-family: var(--font-slova); font-weight: 600; font-size: 1.1rem; }
+  .polja { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+  .polja label { display: block; font-size: .85rem; font-weight: 600; margin-bottom: 4px; }
+  .polja input, .polja select { width: 100%; }
+  .polja [hidden] { display: none; }
+  .sire { grid-column: 1 / -1; }
+  .podnaslov-popisa { margin: 28px 0 12px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .tablica { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--rub); vertical-align: top; }
+  th { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--blijedo); font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  .red { display: flex; gap: 6px; align-items: center; }
+  .red input { width: 72px; }
+  .akcije { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+  .stanje { font-weight: 600; color: var(--blijedo); }
+  .stanje.radi { color: var(--uspjeh); }
+  .stanje.pao { color: var(--greska); }
+  form { margin: 0; }
+</style>

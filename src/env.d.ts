@@ -7,6 +7,8 @@ declare namespace Cloudflare {
     ADMIN_EMAILS: string;
     /** ElevenLabs (TTS + STT) za izgovor, docs/zvukovi.md. */
     ELEVENLABS_API_KEY: string;
+    /** AES-GCM ključ (base64, 32 bajta) za api_kljucevi.tajna (docs/kljucevi.md). */
+    KLJUCEVI_TAJNA?: string;
     /** "staging" samo u env.staging (wrangler.jsonc); u produkciji nije postavljen. */
     OKRUZENJE?: string;
     /** Opcionalan: potpis vremenskog žiga i papar za ip_hash na /pristup (src/lib/pristup.ts). Bez njega žig je goli ms. */
