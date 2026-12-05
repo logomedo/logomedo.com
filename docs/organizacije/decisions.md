@@ -501,3 +501,20 @@ kopiju (200), original nepromijenjen, A vidi „1 kopija” → A ukloni C (priv
 obrisani; A vraćen na `k3`, skriven, `limit_uredaja` NULL. Provjera: 0 zbirki, 0 prijateljstava, 0 zahtjeva,
 4 članstva, 4 korisnika, 0 zadataka bez organizacije.
 
+
+## S10 (5. 12. 2026.)
+
+**950. Produkcijska D1 prije migracije:** Time Travel bookmark
+`00001451-00000000-00005138-c339fd8a2c7bd0d0e4f7596824fef65d` (povratak:
+`wrangler d1 time-travel restore logomedo --bookmark=<bookmark>`, vraća cijelu bazu). Prije: zadnja migracija 0051,
+13 korisnika, 221 zadatak, 3 bilježnice. `origin/main` (`9e1b863`) bio je predak grane, rebase nije trebao; testovi
+623 pass, 0 fail, `skipped 0`, check i build zeleni.
+
+**951. Migracije 0052, 0053, 0054 na produkciji, sve ✅.** Provjera: 0 zadataka i 0 bilježnica bez `org_id`,
+0 korisnika bez osobne organizacije; 13 organizacija, 13 članstava (svaki vlasnik u svojoj); 0 zadataka i 0
+bilježnica u organizaciji koja nije osobna organizacija autora (dakle svatko vidi točno svoje kao prije).
+
+**952. Merge i deploy:** `organizacije` fast-forward u `main` (`9e1b863..09c3d17`), deploy iz čistog stabla
+`20915a1a` (pregazio `81c71c0f` od 14:42, `origin/main` bez naših commita). Bez prijave: `/` 200, `/admin/zadaci`,
+`/admin/zbirke`, `/admin/organizacije`, `/admin/o` 302 na login, nepostojeći `/b/...` 404. Ručna provjera iza
+prijave čeka korisnika (passkey), pitanje na vrhu `S10.md`.

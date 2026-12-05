@@ -54,4 +54,5 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 - [x] Revizija ulaza (tablica kao rbac 18. 11.) bez otvorenih ZATVORITI → S9 (`research/2026-12-05-revizija.md`, 1 zatvoren)
 - [x] e2e scenarij na stagingu, `docs/organizacije.md` → S9 (64/64, staging `249ccbc6`)
 - [x] (!) Vrata: „go” za produkciju → prije S10 (odobreno unaprijed, odluka 20; uvjet ispunjen, vrh `S10.md`)
-- [ ] Produkcija: migracije, deploy, provjera backfilla → S10
+- [x] Produkcija: migracije, deploy, provjera backfilla → S10 (odluke 950–952)
+- [ ] Ručna provjera na produkciji iza prijave (passkey, korisnik) → S10
