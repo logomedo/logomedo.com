@@ -179,3 +179,39 @@ Brave): logoped 8 zadataka / 2 bilježnice, tuđi zadatak i bilježnica 404, sup
 Ispis, „Dijete rješava”, bilježnica i `/b/<slug>` (+ ispis) bez razlike. Novi zadatak logopeda nastao u osobnoj org
 i obrisan (u košu na stagingu ostaje testni zadatak „S2 provjera 2”). Testne sesije i uređaji obrisani nakon
 provjere; na stagingu je provedba uređaja i za superadmina, pa curl treba cookie jar (inače 409).
+
+## S3 (5. 12. 2026.)
+
+**300. Profil je `src/lib/org/profil.ts`, pravilo u `pristup.ts`.** `smijeVidjetiProfil`: superadmin uvijek; obrisana
+organizacija nikome drugome; član ili prijatelj organizacije uvijek (odluka 9: „članovi i prijatelji se vide
+međusobno”); ostali samo kad je „Javni profil” uključen, handle izabran (nije `k<id>`) i vlasnik aktivan. Inače 404
+(odluka 14). Zbirke na profilu filtrira `smijeVidjetiZbirku`. Postavke profila nisu u `src/lib/admin/profil.ts`
+(handoff) nego u `org/profil.ts`, uz profil i traženje, jer sve diraju organizaciju (potvrditi).
+
+**301. Postavke → „Javni profil”**: ime profila (handle osobne organizacije), kratki opis (`organizacije.opis`, do 280
+znakova, razmaci i novi redovi sažeti u jedan razmak) i prekidač (`korisnici.javni_profil`, zadano 0). Prazno ime =
+bez promjene; javni profil bez izabranog imena se ne sprema („prvo izaberi ime profila”). Provjera uživo je
+`GET /admin/api/handle?h=` (isto pravilo kao spremanje, `provjeriSlobodan`); utrka na isti handle završava na UNIQUE
+i poruci „zauzeto”. Superadmin bez retka `korisnici` dobiva redak i osobnu org pri spremanju (`autorIOrg`, odluka 102).
+Spremanje nema zapis u `aktivnost` (Poništi ne pokriva handle/opis; potvrditi). Stari handle se ne preusmjerava
+(odluka 10).
+
+**302. Dodatne organizacije (S8) zasad nemaju javni profil**: `/admin/o/<handle>` nije-osobne organizacije vide samo
+članovi, prijatelji i superadmin. S8 odlučuje o opt-inu organizacije (stupac ili isto pravilo kao korisnik).
+
+**303. Traženje** (`/admin/o?q=`): samo javni profili (i za superadmina), aktivni vlasnici, neobrisane organizacije,
+bez privremenih handlea; barem 2 znaka, najviše 20, prvo oni kojima ime (bilo koja riječ) ili handle počinje upitom,
+pa abecedno. Usporedba u kodu bez dijakritika („colic” nađe „Čolić”, SQLite `lower` ne zna č/ć), nad svim javnim
+profilima jednim upitom. Revizija: više od ~1000 javnih profila (tada FTS ili stupac s presavijenim imenom).
+
+**304. „Moj profil” u traci** (dno, iznad Postavki) vodi na `/admin/o/ja`, koja preusmjerava na `/admin/o/<handle>`
+(`ja` je rezervirano, pa ne sudara). Vlasnik vidi svoj profil i dok je skriven, s obaviješću i poveznicom na Postavke.
+Gumbi „Dodaj prijatelja” i „Zatraži pristup” su u stranici kao mjesta za S5/S6 (`PRIJATELJSTVO`/`PRISTUP` = false).
+
+**305. Staging (5. 12.):** bez migracije; deploy `2734c840` (pregazio `513de5e0`, S2). e2e curlom s dvije testne
+sesije (logoped sa sadržajem = A, logoped bez sadržaja = B) i snimke playwright-core: provjera uživo, A sprema ime bez
+opt-ina → B 404 i ne nalazi; A uključi → B nađe (`/admin/o?q=`) i otvori (200, opis, `noindex`, bez e-maila);
+`/admin/o/ja` → 302 na profil; A isključi → B 404 i ne nalazi; B rezervirano/tuđe ime → 400; bez prijave → login.
+Za curl je limit uređaja A i B privremeno bio 10 (na stagingu A već ima dva aktivna uređaja), pa vraćen na NULL.
+Poslije: handle A vraćen na `k3` bez opisa, `javni_profil` svima 0, testne sesije i uređaji (≥ 15:09 UTC) obrisani.
+Uređaj A od 15:00 UTC nije iz S3 i ostao je.

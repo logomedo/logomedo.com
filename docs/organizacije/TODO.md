@@ -28,8 +28,8 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 ## F1: profil i zbirke
 
-- [ ] Postavke: handle, „Javni profil”, kratki opis → S3
-- [ ] `/admin/o/<handle>`: profil (ime, opis, javne zbirke), traženje logopeda po imenu/handleu → S3
+- [x] Postavke: handle, „Javni profil”, kratki opis → S3 (provjera imena uživo)
+- [x] `/admin/o/<handle>`: profil (ime, opis, javne zbirke), traženje logopeda po imenu/handleu → S3 (`/admin/o`, „Moj profil”, staging `2734c840`)
 - [ ] Zbirke: stvori/uredi/obriši, stavke (zadaci, bilježnice, redoslijed), vidljivost → S4
 - [ ] Tuđi zadatak i bilježnica samo za čitanje (pregled, Dijete rješava, PDF), bez spremanja → S4
 - [ ] (!) Vrata: korisnik i recenzentica pregledaju staging → nakon S4
