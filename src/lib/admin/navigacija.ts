@@ -55,6 +55,8 @@ export const TRAKE = {
       // Profil (docs/organizacije/, S3): /admin/o/ja preusmjerava na /admin/o/<handle>.
       // Broj = otvoreni zahtjevi za pristup organizacijama gdje je Admin (S6); /admin/o/ja?clanovi vodi na članove.
       { kod: "profil", href: "/admin/o/ja", tekst: "Moj profil", ikona: "profil", brojac: "pristupa" },
+      // Organizacije (docs/organizacije/, S8): moje organizacije, nova, trenutna.
+      { kod: "organizacije", href: "/admin/organizacije", tekst: "Organizacije", ikona: "organizacija" },
       // Prijatelji (docs/organizacije/, S5): dolazni zahtjevi, poslani, prijatelji; broj = dolazni.
       { kod: "prijatelji", href: "/admin/prijatelji", tekst: "Prijatelji", ikona: "korisnici", brojac: "prijatelja" },
       postavke,

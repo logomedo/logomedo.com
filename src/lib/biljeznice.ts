@@ -143,12 +143,16 @@ export async function provjeriPolja(x: { naslov: string; slug: string }, id: num
 }
 
 /** Prazna bilježnica; poveznica iz naslova ako nije zadana (s brojem ako je zauzeta). */
-export async function nova(email: string, x: { naslov: string; podnaslov: string; slug: string; tema: Tema }): Promise<number> {
+export async function nova(
+  email: string, x: { naslov: string; podnaslov: string; slug: string; tema: Tema },
+  /** Organizacija iz osobne (S8): izabrana ili trenutna; bez nje osobna. Upis i dalje traži Write/Admin. */
+  uOrg: (osobna: number) => number = (o) => o,
+): Promise<number> {
   const osnova = uSlug(x.slug) || uSlug(x.naslov) || "biljeznica";
   let slug = osnova;
   for (let n = 2; await poSlugu(slug); n++) slug = `${osnova}-${n}`;
   const { autorId, orgId } = await autorIOrg(email);
-  return novaBiljeznica(autorId, orgId, slug, x.naslov.trim().slice(0, 120), x.podnaslov.trim().slice(0, 200) || null, x.tema);
+  return novaBiljeznica(autorId, uOrg(orgId), slug, x.naslov.trim().slice(0, 120), x.podnaslov.trim().slice(0, 200) || null, x.tema);
 }
 
 /** Upis bilježnice u organizaciju; kao stvori() za zadatak: samo ako je autor Write/Admin u njoj, inače baca. */

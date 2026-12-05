@@ -119,16 +119,16 @@ export async function ucitajProfil(ulaz: string, g: Gledatelj, db: D1Database = 
   const handle = ulaz.trim().toLowerCase();
   if (!handle || handle.length > 60) return null;
   const o = await db.prepare(
-    `SELECT o.id, o.handle, o.naziv, o.opis, o.osobna_korisnik_id, o.obrisan_at, k.ime, k.javni_profil, k.aktivan
+    `SELECT o.id, o.handle, o.naziv, o.opis, o.osobna_korisnik_id, o.obrisan_at, o.javni, k.ime, k.javni_profil, k.aktivan
      FROM organizacije o LEFT JOIN korisnici k ON k.id = o.osobna_korisnik_id WHERE o.handle = ?`,
   ).bind(handle).first<{
-    id: number; handle: string; naziv: string | null; opis: string | null; osobna_korisnik_id: number | null;
+    id: number; handle: string; naziv: string | null; opis: string | null; osobna_korisnik_id: number | null; javni: number;
     obrisan_at: string | null; ime: string | null; javni_profil: number | null; aktivan: number | null;
   }>();
   if (!o) return null;
   const osobna = o.osobna_korisnik_id != null;
-  // Dodatne organizacije (S8) zasad nemaju javni profil: vide ih članovi i superadmin (odluka 302).
-  const javni = osobna && o.javni_profil === 1;
+  // Dodatna organizacija: „Javni profil” uključuje njen Admin (S8, odluka 802, zamjenjuje 302).
+  const javni = osobna ? o.javni_profil === 1 : o.javni === 1;
   const pristup = {
     org_id: o.id, javni, izabran_handle: !jePrivremeniHandle(o.handle),
     vlasnik_aktivan: !osobna || o.aktivan === 1, org_obrisan_at: o.obrisan_at,
@@ -159,8 +159,8 @@ export interface Logoped { handle: string; ime: string; opis: string }
 const presavij = (t: string) => t.toLowerCase().replace(/đ/g, "d").normalize("NFD").replace(/[̀-ͯ]/g, "");
 
 /**
- * Traženje logopeda po imenu ili handleu: samo javni profili (opt-in, izabran handle, aktivan korisnik,
- * neobrisana organizacija), i za superadmina. Najviše TRAZI_MAX. Usporedba je u kodu (SQLite `lower`
+ * Traženje logopeda i organizacija po imenu ili handleu: samo javni profili (opt-in, izabran handle, aktivan korisnik,
+ * neobrisana organizacija; dodatna organizacija s uključenim „Javnim profilom”, S8), i za superadmina. Najviše TRAZI_MAX. Usporedba je u kodu (SQLite `lower`
  * ne zna č/ć/š/ž); javnih profila je malo (odluka 303). Prvo oni kojima ime ili handle počinje upitom.
  */
 export async function traziLogopede(upit: string, db: D1Database = env.DB): Promise<Logoped[]> {
@@ -169,7 +169,9 @@ export async function traziLogopede(upit: string, db: D1Database = env.DB): Prom
   const qHandle = normalizirajHandle(q);
   const { results } = await db.prepare(
     `SELECT o.handle, o.opis, k.ime FROM organizacije o JOIN korisnici k ON k.id = o.osobna_korisnik_id
-     WHERE k.javni_profil = 1 AND k.aktivan = 1 AND o.obrisan_at IS NULL`,
+     WHERE k.javni_profil = 1 AND k.aktivan = 1 AND o.obrisan_at IS NULL
+     UNION ALL
+     SELECT o.handle, o.opis, o.naziv FROM organizacije o WHERE o.osobna_korisnik_id IS NULL AND o.javni = 1 AND o.obrisan_at IS NULL`,
   ).all<{ handle: string; opis: string | null; ime: string | null }>();
   const pogoci: (Logoped & { pocinje: boolean })[] = [];
   for (const r of results) {

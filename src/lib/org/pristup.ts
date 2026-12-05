@@ -30,7 +30,7 @@ export interface ZbirkaPristup {
   org_obrisan_at?: string | null;
   /**
    * Profil organizacije je javan (opt-in, izabran handle, aktivan vlasnik; odluka 9). Bez toga se „javno”
-   * ponaša kao „privatno” (odluka 403). SQL: `profilJavanSql` u baza.ts. Dodatne organizacije zasad 0.
+   * ponaša kao „privatno” (odluka 403). SQL: `profilJavanSql` u baza.ts. Dodatne: `organizacije.javni` (S8).
    */
   profil_javan: boolean | number;
 }
@@ -102,7 +102,7 @@ export function smijeVidjetiZbirku(g: Gledatelj, z: ZbirkaPristup): boolean {
 
 export interface ProfilPristup {
   org_id: number;
-  /** Osobna organizacija: `korisnici.javni_profil` vlasnika; dodatne organizacije (S8): zasad 0. */
+  /** Osobna organizacija: `korisnici.javni_profil` vlasnika; dodatna: `organizacije.javni` (S8, odluka 802). */
   javni: boolean;
   /** Vlasnik osobne organizacije deaktiviran: profil vide samo članovi i superadmin. */
   vlasnik_aktivan?: boolean;

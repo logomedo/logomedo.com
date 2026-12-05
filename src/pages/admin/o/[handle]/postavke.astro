@@ -1,0 +1,88 @@
+---
+// Postavke dodatne organizacije (docs/organizacije/, S8, odluke 802, 803): naziv, ime u adresi, opis, „Javni profil”
+// i brisanje (meko, samo prazna, uz upis imena). Samo Admin (i superadmin); nečlan i osobna organizacija 404, član
+// koji nije Admin 403. Osobna organizacija se uređuje u Postavkama korisnika. Pravo je u lib/org/organizacije.ts.
+import AdminOkvir from "../../../../components/AdminOkvir.astro";
+import Ikona from "../../../../components/Ikona.astro";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
+import { orgPoHandleu } from "../../../../lib/org/clanovi";
+import { NAZIV_ORG_MAX, OPIS_ORG_MAX, obrisiOrganizaciju, postavkeOrganizacije, urediOrganizaciju } from "../../../../lib/org/organizacije";
+
+const g = await ucitajGledatelja(Astro.locals.admin!);
+const orgId = (await orgPoHandleu(Astro.params.handle ?? "")) ?? 0;
+let greska = "";
+let greskaBrisanja = "";
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const akcija = f.get("akcija");
+  if (akcija === "spremi") {
+    const r = await urediOrganizaciju(g, orgId, { naziv: f.get("naziv"), handle: f.get("handle"), opis: f.get("opis"), javni: f.get("javni") });
+    if (r.ok) return Astro.redirect(`/admin/o/${r.handle}/postavke?spremljeno=1`, 303);
+    if (r.status !== 400) return new Response(r.greska, { status: r.status });
+    greska = r.greska;
+  } else if (akcija === "obrisi") {
+    const r = await obrisiOrganizaciju(g, orgId, f.get("potvrda"));
+    if (r.ok) return Astro.redirect("/admin/organizacije?obrisana=1", 303);
+    if (r.status !== 400) return new Response(r.greska, { status: r.status });
+    greskaBrisanja = r.greska;
+  } else return new Response("Nepoznata radnja", { status: 400 });
+}
+
+const o = await postavkeOrganizacije(g, orgId);
+if (!o.ok) return new Response(o.greska, { status: o.status });
+const prazna = !o.zadataka && !o.biljeznica && !o.zbirki;
+---
+<AdminOkvir naslov={`Postavke: ${o.naziv}`} aktivno="organizacije">
+  <div class="naslov">
+    <div>
+      <a class="mrvice" href={`/admin/o/${o.handle}`}><Ikona ime="natrag" velicina={16} /> {o.naziv}</a>
+      <h1>Postavke organizacije</h1>
+    </div>
+  </div>
+
+  {Astro.url.searchParams.has("spremljeno") && <p class="ploha poruka">Spremljeno.</p>}
+
+  <form method="post" class="ploha polja" id="postavke-organizacije">
+    {greska && <p class="greska" role="alert">{greska}</p>}
+    <input type="hidden" name="akcija" value="spremi" />
+    <label for="naziv">Naziv</label>
+    <input id="naziv" name="naziv" value={o.naziv} maxlength={NAZIV_ORG_MAX} required />
+    <label for="handle">Ime u adresi</label>
+    <div class="adresa"><span class="mono blijedo">/o/</span><input id="handle" name="handle" value={o.handle} maxlength="30" class="mono" /></div>
+    <span class="blijedo sitno">Stara adresa prestaje raditi kad je promijeniš.</span>
+    <label for="opis">Opis <span class="blijedo">(nije obavezno)</span></label>
+    <textarea id="opis" name="opis" maxlength={OPIS_ORG_MAX} rows="3">{o.opis}</textarea>
+    <label class="kvacica"><input type="checkbox" name="javni" value="1" checked={o.javni} /> Javni profil
+      <span class="blijedo sitno">drugi logopedi nađu organizaciju, vide njene javne zbirke i mogu zatražiti pristup</span></label>
+    <button class="gumb glavni" type="submit">Spremi</button>
+  </form>
+
+  <form method="post" class="ploha polja opasno-polje" id="obrisi-organizaciju">
+    <h2>Obriši organizaciju</h2>
+    {greskaBrisanja && <p class="greska" role="alert">{greskaBrisanja}</p>}
+    {prazna ? <>
+      <p class="blijedo sitno">Organizacija nestaje za sve članove. Ime u adresi ostaje zauzeto. Za potvrdu upiši <b class="mono">{o.handle}</b>.</p>
+      <input type="hidden" name="akcija" value="obrisi" />
+      <input name="potvrda" autocomplete="off" class="mono" aria-label="Ime organizacije za potvrdu" />
+      <button class="gumb opasno" type="submit">Obriši organizaciju</button>
+    </> : (
+      <p class="blijedo sitno">Obrisati se može samo prazna organizacija. Sad ima {o.zadataka} zadataka, {o.biljeznica} bilježnica i {o.zbirki} zbirki:
+        obriši ih ili ih kopiraj u svoje.</p>
+    )}
+  </form>
+</AdminOkvir>
+
+<style>
+  .poruka { padding: 12px 16px; margin-top: 16px; max-width: 560px; }
+  .polja { margin-top: 20px; max-width: 560px; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .polja h2 { margin: 0 0 6px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .polja label { margin-top: 8px; }
+  .polja input:not([type=checkbox]), .polja textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--rub-jak); border-radius: 10px; background: var(--povrsina); color: var(--tinta); min-width: 0; }
+  .adresa { display: flex; align-items: center; gap: 6px; }
+  .adresa input { flex: 1; }
+  .kvacica { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-weight: 550; }
+  .polja .gumb { margin-top: 14px; align-self: flex-start; }
+  .sitno { font-size: .82rem; }
+  .greska { color: var(--greska); background: var(--greska-blago); padding: 8px 12px; border-radius: 10px; font-weight: 600; margin: 0; }
+</style>

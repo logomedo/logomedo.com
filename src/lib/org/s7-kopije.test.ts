@@ -2,6 +2,7 @@
 // Nevidljiv izvor = 404, cilj bez Write = 403, izmjena kopije ne dira izvor, dvostruki klik ne pravi drugu kopiju,
 // kopija radi i kad je izvor obrisan, „Kopirano od” i broj kopija, ograničenje veličine. Nad svim migracijama,
 // bez mreže. Fixturei samo `primjer.test`.
+import { kolacici } from "../test/kolacici.ts";
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { napraviD1 } from "../test/d1.ts";
@@ -298,7 +299,7 @@ test("ruta POST /admin/api/kopiraj: 303 na kopiju, 404 nevidljivo, 403 Read cilj
   const sesija = { email: BORIS, uloga: "logoped", korisnikId: boris, method: "passkey", expiresAt: "2099-01-01", createdAt: "2026-12-05" };
   const posalji = (polja: Record<string, string>) => apiKopiraj({
     request: new Request("https://logomedo.com/admin/api/kopiraj", { method: "POST", body: new URLSearchParams(polja) }),
-    locals: { admin: sesija }, url: new URL("https://logomedo.com/admin/api/kopiraj"), params: {},
+    locals: { admin: sesija }, url: new URL("https://logomedo.com/admin/api/kopiraj"), params: {}, cookies: kolacici(),
   } as never);
   const r = await posalji({ vrsta: "zadatak", id: String(t), org: String(await orgOd(BORIS)) });
   assert.equal(r.status, 303);

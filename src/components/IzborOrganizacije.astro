@@ -1,0 +1,19 @@
+---
+// Izbor organizacije u koju nešto nastaje (docs/organizacije/, S8, odluka 804): zadana je trenutna (kolačić).
+// Jedna organizacija = skriveno polje. `ciljevi` = organizacije gdje uređujem (mojeOrganizacije bez Read).
+import type { MojaOrganizacija } from "../lib/org/clanovi";
+
+interface Props { ciljevi: MojaOrganizacija[]; trenutna: MojaOrganizacija | null; oznaka?: string; id?: string }
+const { ciljevi, trenutna, oznaka = "u", id } = Astro.props;
+const ime = (o: MojaOrganizacija) => (o.moja ? `${o.ime} (moje)` : o.ime);
+---
+{ciljevi.length === 1
+  ? <input type="hidden" name="org" id={id} value={ciljevi[0].id} />
+  : ciljevi.length > 1 && (
+    <label class="sitno izbor-org">{oznaka} <select name="org" id={id}>
+      {ciljevi.map((o) => <option value={o.id} selected={o.id === trenutna?.id}>{ime(o)}</option>)}
+    </select></label>
+  )}
+<style>
+  .izbor-org select { max-width: 240px; }
+</style>

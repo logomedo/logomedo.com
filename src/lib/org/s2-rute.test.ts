@@ -3,6 +3,7 @@
 // mijenja zadatak/bilježnicu B (404), vidi svoje, superadmin vidi sve; bilježnica s tuđim zadatkom radi
 // kao prije. Uz to Read član (S6 uloga, ovdje upisana ručno) vidi, a ne piše (403). Nad svim migracijama.
 // Nasljednik testova autorFiltar iz src/lib/admin/vlasnistvo.test.ts.
+import { kolacici } from "../test/kolacici.ts";
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -177,7 +178,7 @@ const jsonZahtjev = (url: string, tijelo: unknown) =>
 const formaZahtjev = (url: string, polja: Record<string, string>) =>
   new Request(`https://logomedo.com${url}`, { method: "POST", body: new URLSearchParams(polja) });
 const ctx = (request: Request, admin: unknown, params: Record<string, string> = {}) =>
-  ({ request, params, locals: { admin }, url: new URL(request.url) }) as never;
+  ({ request, params, locals: { admin }, url: new URL(request.url), cookies: kolacici() }) as never;
 
 test("#28 /admin/api/zadatak: novi zadatak u osobnoj org autora, sa stilom (spremi kroz pravo pisanja)", async () => {
   await db().prepare("INSERT INTO stilovi (kod, naziv, predlozak) VALUES ('bojanka', 'Bojanka', '-')").run();

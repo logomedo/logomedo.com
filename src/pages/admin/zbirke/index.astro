@@ -7,6 +7,7 @@ import { kad } from "../../../lib/katalog";
 import { autorIOrg } from "../../../lib/zadaci/baza";
 import { ucitajGledatelja } from "../../../lib/org/baza";
 import { mojeOrganizacije } from "../../../lib/org/clanovi";
+import { KOLACIC_ORG, KOLACIC_ORG_OPCIJE, trenutnaOrganizacija } from "../../../lib/org/organizacije";
 import { brojBiljeznica, brojZadataka, mojeZbirke, NAZIV_MAX, NAZIV_VIDLJIVOSTI, OPIS_MAX, stvoriZbirku, VIDLJIVOSTI, vratiZbirku } from "../../../lib/org/zbirke";
 
 const admin = Astro.locals.admin!;
@@ -18,13 +19,17 @@ if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   if (f.get("akcija") === "nova") {
     Object.assign(unos, { naziv: String(f.get("naziv") ?? ""), opis: String(f.get("opis") ?? ""), vidljivost: String(f.get("vidljivost") ?? "") });
-    // Zbirka ide u osobnu organizaciju, ili u izabranu gdje gledatelj uređuje (S6; pravo provjerava stvoriZbirku).
+    // Zbirka ide u osobnu organizaciju, ili u izabranu (zadana je trenutna, S8) gdje gledatelj uređuje (S6; pravo provjerava stvoriZbirku).
     // Superadmin bez retka ga dobiva ovdje.
     const { autorId, orgId } = await autorIOrg(admin.email);
     g = await ucitajGledatelja({ uloga: admin.uloga, korisnikId: admin.korisnikId ?? autorId });
     const izabrana = Number(f.get("org"));
     const r = await stvoriZbirku(g, Number.isInteger(izabrana) && izabrana > 0 ? izabrana : orgId, unos);
-    if (r.ok) return Astro.redirect(`/admin/o/${r.orgHandle}/${r.adresa}?nova=1`, 303);
+    if (r.ok) {
+      // Izabrana organizacija postaje trenutna (S8, odluka 804).
+      if (Number.isInteger(izabrana) && izabrana > 0) Astro.cookies.set(KOLACIC_ORG, String(izabrana), KOLACIC_ORG_OPCIJE);
+      return Astro.redirect(`/admin/o/${r.orgHandle}/${r.adresa}?nova=1`, 303);
+    }
     if (r.status !== 400) return new Response(r.greska, { status: r.status });
     greska = r.greska;
   } else if (f.get("akcija") === "vrati") {
@@ -37,6 +42,7 @@ if (Astro.request.method === "POST") {
 const { zbirke, obrisane } = await mojeZbirke(g);
 // Organizacije u kojima gledatelj uređuje (S6): izbor za novu zbirku samo kad ih je više.
 const uredujem = (await mojeOrganizacije(g)).filter((o) => o.uloga !== "read");
+const trenutna = trenutnaOrganizacija(uredujem, Astro.cookies.get(KOLACIC_ORG)?.value);
 const obrisana = Astro.url.searchParams.has("obrisana");
 ---
 <AdminOkvir naslov="Zbirke" aktivno="zbirke">
@@ -95,7 +101,7 @@ const obrisana = Astro.url.searchParams.has("obrisana");
       {uredujem.length > 1 && <>
         <label for="org">Organizacija</label>
         <select id="org" name="org">
-          {uredujem.map((o) => <option value={o.id}>{o.moja ? "Moja (osobna)" : o.ime}</option>)}
+          {uredujem.map((o) => <option value={o.id} selected={o.id === trenutna?.id}>{o.moja ? "Moja (osobna)" : o.ime}</option>)}
         </select>
       </>}
       <fieldset>

@@ -2,6 +2,8 @@
 import AdminOkvir from "../../../../components/AdminOkvir.astro";
 import Ikona from "../../../../components/Ikona.astro";
 import KopirajUSvoje from "../../../../components/KopirajUSvoje.astro";
+import IzborOrganizacije from "../../../../components/IzborOrganizacije.astro";
+import { KOLACIC_ORG, trenutnaOrganizacija } from "../../../../lib/org/organizacije";
 import { ciljeviKopije, podrijetlo } from "../../../../lib/org/kopije";
 import { glasoviRijeci, nazivPodrucja, podrucja as svaPodrucja, stilovi as sviStilovi, sveRijeci, zadatakZaGledatelja } from "../../../../lib/zadaci/baza";
 import { jeVrsta, normaliziraj, VRSTE, type Vrsta } from "../../../../lib/zadaci/vrste";
@@ -65,7 +67,9 @@ if (!novi && Astro.request.method === "POST" && (await Astro.request.formData())
 }
 const zvuci = novi ? [] : await stanjeZvukova(await tekstoviZadatka());
 // Kopiraj u svoje (S7): cilj su organizacije gdje uređujem; podrijetlo i broj kopija.
-const [ciljevi, odakle] = novi ? [[], null] : await Promise.all([ciljeviKopije(g), podrijetlo(g, "zadatak", z.id)]);
+const [ciljevi, odakle] = novi ? [await ciljeviKopije(g), null] : await Promise.all([ciljeviKopije(g), podrijetlo(g, "zadatak", z.id)]);
+// Nacrt (S8): u koju organizaciju se sprema; izbor samo kad uređujem u više njih.
+const trenutna = novi ? trenutnaOrganizacija(ciljevi, Astro.cookies.get(KOLACIC_ORG)?.value) : null;
 const zvukaOdobreno = zvuci.filter((x) => x.odobren).length;
 const zvukaZaPregled = zvuci.filter((x) => !x.odobren && x.kandidata).length;
 const zvukaURedu = zvuci.filter((x) => !x.odobren && !x.kandidata && x.u_redu).length;
@@ -120,6 +124,7 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
     <div class="ploha z-nacrt" id="nacrt-traka" role="note">
       <div>
         <b>Ovo je nacrt: zadatak još nije spremljen.</b>
+        {ciljevi.length > 1 && <p class="org-nacrta"><IzborOrganizacije ciljevi={ciljevi} trenutna={trenutna} oznaka="Spremi u" id="org-novog" /></p>}
         <p>Pregledaj ga i promijeni što treba. Dok ne klikneš <b>Spremi zadatak</b>, čuva se samo u ovom pregledniku i ne vidi se
           u Gotovim zadacima ni u bilježnicama.</p>
       </div>

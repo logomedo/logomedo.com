@@ -31,13 +31,13 @@ const sredi = (t: unknown) => (typeof t === "string" ? t.replace(/\r\n/g, "\n").
 
 interface OrgRedak {
   id: number; handle: string; osobna_korisnik_id: number | null; obrisan_at: string | null;
-  javni_profil: number | null; aktivan: number | null;
+  javni_profil: number | null; aktivan: number | null; javni: number;
 }
 
 async function org(orgId: number, db: D1Database): Promise<OrgRedak | null> {
   if (!Number.isInteger(orgId) || orgId <= 0) return null;
   return db.prepare(
-    `SELECT o.id, o.handle, o.osobna_korisnik_id, o.obrisan_at, k.javni_profil, k.aktivan
+    `SELECT o.id, o.handle, o.osobna_korisnik_id, o.obrisan_at, o.javni, k.javni_profil, k.aktivan
      FROM organizacije o LEFT JOIN korisnici k ON k.id = o.osobna_korisnik_id WHERE o.id = ?`,
   ).bind(orgId).first<OrgRedak>();
 }
@@ -46,7 +46,7 @@ async function org(orgId: number, db: D1Database): Promise<OrgRedak | null> {
 function vidiKaoObican(g: Gledatelj, o: OrgRedak): boolean {
   const osobna = o.osobna_korisnik_id != null;
   return smijeVidjetiProfil({ ...g, superadmin: false }, {
-    org_id: o.id, javni: osobna && o.javni_profil === 1, izabran_handle: !jePrivremeniHandle(o.handle),
+    org_id: o.id, javni: osobna ? o.javni_profil === 1 : o.javni === 1, izabran_handle: !jePrivremeniHandle(o.handle),
     vlasnik_aktivan: !osobna || o.aktivan === 1, org_obrisan_at: o.obrisan_at,
   });
 }

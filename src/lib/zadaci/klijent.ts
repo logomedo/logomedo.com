@@ -1171,7 +1171,9 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     spremiGumb.disabled = true; spremiGumb.textContent = "Spremam…";
     const o = await fetch("/admin/api/zadatak", {
       method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ vrsta, naslov, uputa, podrucje_id: podrucje, stil, sadrzaj, okvir }),
+      // Organizacija nacrta (S8): izbor na stranici (#org-novog), inače poslužitelj uzme trenutnu.
+      body: JSON.stringify({ vrsta, naslov, uputa, podrucje_id: podrucje, stil, sadrzaj, okvir,
+        org: (document.getElementById("org-novog") as HTMLInputElement | HTMLSelectElement | null)?.value ?? null }),
     });
     const j: any = await o.json().catch(() => ({}));
     if (!o.ok || !j.id) { spremiGumb.disabled = false; spremiGumb.textContent = "Spremi (greška)"; alert(j.error ?? `Greška ${o.status}`); return; }

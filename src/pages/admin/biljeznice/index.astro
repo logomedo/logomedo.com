@@ -5,6 +5,10 @@ import Ikona from "../../../components/Ikona.astro";
 import { napraviBozicnu, nova, popis, provjeriPolja } from "../../../lib/biljeznice";
 import { jeTema, TEME, type Tema } from "../../../lib/teme";
 import { ucitajGledatelja } from "../../../lib/org/baza";
+import { ciljeviKopije } from "../../../lib/org/kopije";
+import { imaUlogu } from "../../../lib/org/pristup";
+import { KOLACIC_ORG, KOLACIC_ORG_OPCIJE, orgZaNovo, trenutnaOrganizacija } from "../../../lib/org/organizacije";
+import IzborOrganizacije from "../../../components/IzborOrganizacije.astro";
 
 const g = await ucitajGledatelja(Astro.locals.admin!);
 
@@ -20,7 +24,16 @@ if (Astro.request.method === "POST") {
       const q = new URLSearchParams({ greska, naslov: x.naslov, podnaslov: x.podnaslov, slug: x.slug, tema: x.tema });
       return Astro.redirect(`/admin/biljeznice?${q}#nova`, 303);
     }
-    const id = await nova(Astro.locals.admin!.email, { ...x, tema: x.tema as Tema });
+    // Organizacija (S8, odluka 804): izabrana u formi, inače trenutna, inače osobna; bez Write 404/403.
+    const izabrana = f.get("org");
+    const kolacic = Astro.cookies.get(KOLACIC_ORG)?.value;
+    if (izabrana) {
+      const o = Number(izabrana);
+      if (!g.superadmin && !imaUlogu(g, o, "read")) return new Response("Nema te organizacije", { status: 404 });
+      if (!imaUlogu(g, o, "write")) return new Response("U ovoj organizaciji samo čitaš", { status: 403 });
+      Astro.cookies.set(KOLACIC_ORG, String(o), KOLACIC_ORG_OPCIJE);
+    }
+    const id = await nova(Astro.locals.admin!.email, { ...x, tema: x.tema as Tema }, (osobna) => orgZaNovo(g, izabrana, kolacic, osobna));
     return Astro.redirect(`/admin/biljeznice/${id}?nova=1`, 303);
   }
   if (f.get("akcija") === "bozicna") {
@@ -34,6 +47,8 @@ const superadmin = g.superadmin;
 const biljeznice = await popis(g);
 const q = Astro.url.searchParams;
 const teme = Object.entries(TEME) as [Tema, (typeof TEME)[Tema]][];
+const ciljevi = await ciljeviKopije(g);
+const trenutna = trenutnaOrganizacija(ciljevi, Astro.cookies.get(KOLACIC_ORG)?.value);
 ---
 <AdminOkvir naslov="Bilježnice" aktivno="biljeznice">
   <div class="naslov">
@@ -77,6 +92,7 @@ const teme = Object.entries(TEME) as [Tema, (typeof TEME)[Tema]][];
       ))}
     </fieldset>
     <p class="greska-forme" hidden></p>
+    {ciljevi.length > 1 && <p><IzborOrganizacije ciljevi={ciljevi} trenutna={trenutna} oznaka="Organizacija" /></p>}
     <button class="gumb glavni" type="submit"><Ikona ime="plus" /> Napravi bilježnicu</button>
     <p class="sitno blijedo">Nastaje prazna bilježnica; zadatke dodaješ na njezinoj stranici.</p>
   </form>

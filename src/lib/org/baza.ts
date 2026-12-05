@@ -7,11 +7,12 @@ import { napraviGledatelja, type Gledatelj, type UlogaOrg, type ZbirkaPristup } 
 /**
  * SQL izraz „profil organizacije je javan” (pristup.ts `profil_javan`, odluka 403), isto pravilo kao
  * `smijeVidjetiProfil` za strance: osobna organizacija, „Javni profil” uključen, vlasnik aktivan, handle
- * izabran (nije privremeni `k<broj>`). `o` = organizacije, `k` = korisnici (LEFT JOIN na vlasnika).
+ * izabran (nije privremeni `k<broj>`); dodatna organizacija: `organizacije.javni` (S8, odluka 802). `o` = organizacije, `k` = korisnici (LEFT JOIN na vlasnika).
  */
 export const profilJavanSql = (o = "o", k = "k") =>
-  `(${o}.osobna_korisnik_id IS NOT NULL AND ${k}.javni_profil = 1 AND ${k}.aktivan = 1
-    AND NOT (${o}.handle GLOB 'k[0-9]*' AND substr(${o}.handle, 2) NOT GLOB '*[^0-9]*'))`;
+  `((${o}.osobna_korisnik_id IS NOT NULL AND ${k}.javni_profil = 1 AND ${k}.aktivan = 1
+    AND NOT (${o}.handle GLOB 'k[0-9]*' AND substr(${o}.handle, 2) NOT GLOB '*[^0-9]*'))
+   OR (${o}.osobna_korisnik_id IS NULL AND ${o}.javni = 1))`;
 
 /** Članstva u neobrisanim organizacijama i organizacije kojima je gledatelj prijatelj (odluka 503). */
 export async function ucitajGledatelja(

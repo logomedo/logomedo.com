@@ -64,7 +64,8 @@ const clanovi = `/admin/o/${p.handle}/clanovi`;
       {(p.uloga || g.superadmin) && (
         <a class="gumb tihi" href={clanovi}><Ikona ime="korisnici" /> Članovi{zahtjeva > 0 && <span class="broj-zahtjeva">{zahtjeva}</span>}</a>
       )}
-      {p.moj && <a class="gumb tihi" href="/admin/postavke#javni-profil"><Ikona ime="postavke" /> Uredi profil</a>}
+      {p.moj && p.osobna && <a class="gumb tihi" href="/admin/postavke#javni-profil"><Ikona ime="postavke" /> Uredi profil</a>}
+      {!p.osobna && (p.upravlja || g.superadmin) && <a class="gumb tihi" href={`/admin/o/${p.handle}/postavke`}><Ikona ime="postavke" /> Postavke</a>}
       <a class="gumb tihi" href="/admin/o"><Ikona ime="trazi" /> Traži logopede</a>
     </div>
   </div>
@@ -72,6 +73,15 @@ const clanovi = `/admin/o/${p.handle}/clanovi`;
   {p.moj && !p.javni && p.osobna && (
     <div class="obavijest" id="skriven">Profil je skriven: vidiš ga samo ti{privremeni ? "" : " (i članovi tvoje organizacije)"}.
       Drugi logopedi ga nađu tek kad u <a href="/admin/postavke#javni-profil">Postavkama</a>{privremeni ? " izabereš ime profila i" : ""} uključiš „Javni profil”.</div>
+  )}
+
+  {Astro.url.searchParams.has("nova") && !p.osobna && (
+    <p class="obavijest" id="nova-organizacija">Organizacija je napravljena i sad je tvoja trenutna: novi zadaci, bilježnice i zbirke zadano idu ovdje.
+      <a href="/admin/zbirke#nova">Napravi zbirku</a>.</p>
+  )}
+  {p.upravlja && !p.osobna && !p.javni && (
+    <div class="obavijest" id="skriven">Profil organizacije je skriven: vide ga samo članovi i prijatelji Admina. Drugi logopedi ga nađu i mogu zatražiti
+      pristup kad u <a href={`/admin/o/${p.handle}/postavke`}>postavkama</a> uključiš „Javni profil”.</div>
   )}
 
   {p.uloga && !p.moj && <p class="obavijest">Član si ove organizacije ({NAZIV_ULOGE[p.uloga]}).</p>}

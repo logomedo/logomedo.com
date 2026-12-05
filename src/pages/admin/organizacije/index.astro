@@ -1,0 +1,132 @@
+---
+// Moje organizacije (docs/organizacije/, S8, odluke 800–804): popis organizacija u kojima sam član (uloga, članovi,
+// otvoreni zahtjevi), „Nova organizacija” (stvaratelj je Admin, najviše DODATNIH_MAX) i „trenutna” organizacija
+// (kolačić; zadana za novi zadatak, bilježnicu, zbirku i kopiju). Pravo računa pristup.ts.
+import AdminOkvir from "../../../components/AdminOkvir.astro";
+import Ikona from "../../../components/Ikona.astro";
+import { autorIOrg } from "../../../lib/zadaci/baza";
+import { ucitajGledatelja } from "../../../lib/org/baza";
+import { NAZIV_ULOGE } from "../../../lib/org/clanovi";
+import { imaUlogu } from "../../../lib/org/pristup";
+import {
+  brojDodatnih, DODATNIH_MAX, KOLACIC_ORG, KOLACIC_ORG_OPCIJE, NAZIV_ORG_MAX, OPIS_ORG_MAX, popisOrganizacija,
+  stvoriOrganizaciju, trenutnaOrganizacija,
+} from "../../../lib/org/organizacije";
+
+const admin = Astro.locals.admin!;
+let g = await ucitajGledatelja(admin);
+let greska = "";
+const unos = { naziv: "", handle: "", opis: "" };
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const akcija = f.get("akcija");
+  if (akcija === "nova") {
+    Object.assign(unos, { naziv: String(f.get("naziv") ?? ""), handle: String(f.get("handle") ?? ""), opis: String(f.get("opis") ?? "") });
+    // Superadmin bez retka `korisnici` ga dobiva ovdje (kao nova zbirka).
+    const { autorId } = await autorIOrg(admin.email);
+    g = await ucitajGledatelja({ uloga: admin.uloga, korisnikId: admin.korisnikId ?? autorId });
+    const r = await stvoriOrganizaciju(g, unos);
+    if (r.ok) {
+      Astro.cookies.set(KOLACIC_ORG, String(r.id), KOLACIC_ORG_OPCIJE);
+      return Astro.redirect(`/admin/o/${r.handle}?nova=1`, 303);
+    }
+    if (r.status !== 400) return new Response(r.greska, { status: r.status });
+    greska = r.greska;
+  } else if (akcija === "trenutna") {
+    const id = Number(f.get("org"));
+    // Trenutna može biti samo organizacija gdje uređujem; ostalo 404 (nije član) ili 403 (Read).
+    if (!imaUlogu(g, id, "read")) return new Response("Nema te organizacije", { status: 404 });
+    if (!imaUlogu(g, id, "write")) return new Response("U ovoj organizaciji samo čitaš", { status: 403 });
+    Astro.cookies.set(KOLACIC_ORG, String(id), KOLACIC_ORG_OPCIJE);
+    return Astro.redirect("/admin/organizacije?trenutna=1", 303);
+  } else return new Response("Nepoznata radnja", { status: 400 });
+}
+
+const organizacije = await popisOrganizacija(g);
+const uredujem = organizacije.filter((o) => o.uloga !== "read");
+const trenutna = trenutnaOrganizacija(uredujem, Astro.cookies.get(KOLACIC_ORG)?.value);
+const stvoreno = g.korisnikId == null ? 0 : await brojDodatnih(g.korisnikId);
+const mozeJos = g.superadmin || stvoreno < DODATNIH_MAX;
+const q = Astro.url.searchParams;
+---
+<AdminOkvir naslov="Organizacije" aktivno="organizacije">
+  <div class="naslov">
+    <div>
+      <h1>Organizacije</h1>
+      <p class="podnaslov">Organizacija ima svoje zadatke, bilježnice i zbirke, i članove koji ih vide ili uređuju. Uz svoju osobnu možeš
+        napraviti organizaciju za tim, vrtić ili školu.</p>
+    </div>
+  </div>
+
+  {q.has("trenutna") && <p class="ploha poruka">Novi zadaci, bilježnice, zbirke i kopije sad zadano idu u: <b>{trenutna?.ime}</b>.</p>}
+  {q.has("obrisana") && <p class="ploha poruka">Organizacija je obrisana.</p>}
+
+  <div class="raspored">
+    <section>
+      <ul class="popis" id="moje-organizacije">
+        {organizacije.map((o) => (
+          <li class="ploha">
+            <div class="red">
+              <a href={`/admin/o/${o.handle}`}><b>{o.moja ? `${o.ime} (osobna)` : o.ime}</b></a>
+              <span class="oznaka">{NAZIV_ULOGE[o.uloga]}</span>
+              {o.id === trenutna?.id && uredujem.length > 1 && <span class="oznaka uspjeh" id="trenutna">Trenutna</span>}
+            </div>
+            <span class="blijedo sitno">
+              @{o.handle} · {o.clanova} {o.clanova % 10 === 1 && o.clanova % 100 !== 11 ? "član" : "članova"}
+              {o.zahtjeva > 0 && <> · <a href={`/admin/o/${o.handle}/clanovi#zahtjevi`}>{o.zahtjeva} {o.zahtjeva === 1 ? "zahtjev" : "zahtjeva"} za pristup</a></>}
+            </span>
+            <div class="red radnje">
+              {o.uloga !== "read" && o.id !== trenutna?.id && uredujem.length > 1 && (
+                <form method="post">
+                  <input type="hidden" name="org" value={o.id} />
+                  <button class="gumb mali tihi" name="akcija" value="trenutna" type="submit" title="Novi zadaci, bilježnice, zbirke i kopije zadano idu ovdje">Radi u ovoj</button>
+                </form>
+              )}
+              <a class="gumb mali tihi" href={`/admin/o/${o.handle}/clanovi`}><Ikona ime="korisnici" /> Članovi</a>
+              {!o.osobna && o.uloga === "admin" && <a class="gumb mali tihi" href={`/admin/o/${o.handle}/postavke`}><Ikona ime="postavke" /> Postavke</a>}
+              {o.moja && <a class="gumb mali tihi" href="/admin/postavke#javni-profil"><Ikona ime="postavke" /> Postavke profila</a>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <form method="post" class="ploha polja" id="nova">
+      <h2>Nova organizacija</h2>
+      {greska && <p class="greska" role="alert">{greska}</p>}
+      {mozeJos ? <>
+        <input type="hidden" name="akcija" value="nova" />
+        <label for="naziv">Naziv</label>
+        <input id="naziv" name="naziv" value={unos.naziv} maxlength={NAZIV_ORG_MAX} required placeholder="npr. Logopedi Vrtića Sunce" />
+        <label for="handle">Ime u adresi <span class="blijedo">(prazno = iz naziva)</span></label>
+        <div class="adresa"><span class="mono blijedo">/o/</span><input id="handle" name="handle" value={unos.handle} maxlength="30" class="mono" placeholder="vrtic-sunce" /></div>
+        <label for="opis">Opis <span class="blijedo">(nije obavezno)</span></label>
+        <textarea id="opis" name="opis" maxlength={OPIS_ORG_MAX} rows="3">{unos.opis}</textarea>
+        <p class="blijedo sitno">Ti si Admin. Druge logopede dodaješ kad zatraže pristup; profil organizacije je skriven dok ga ne uključiš u njenim postavkama.</p>
+        <button class="gumb glavni" type="submit"><Ikona ime="plus" /> Napravi organizaciju</button>
+        {!g.superadmin && <p class="blijedo sitno">Možeš napraviti još {DODATNIH_MAX - stvoreno} od {DODATNIH_MAX}.</p>}
+      </> : <p class="blijedo">Već imaš {DODATNIH_MAX} organizacije uz svoju, koliko je zasad moguće. Praznu možeš obrisati u njenim postavkama.</p>}
+    </form>
+  </div>
+</AdminOkvir>
+
+<style>
+  .raspored { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; margin-top: 20px; }
+  @media (max-width: 900px) { .raspored { grid-template-columns: 1fr; } }
+  .popis { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .popis li { padding: 14px 18px; display: flex; flex-direction: column; gap: 6px; }
+  .red { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .radnje form { margin: 0; }
+  .popis a { text-decoration: none; } .popis a:hover { text-decoration: underline; }
+  .sitno { font-size: .82rem; }
+  .poruka { padding: 12px 16px; margin-top: 16px; }
+  .polja { padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .polja h2 { margin: 0 0 6px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .polja label { margin-top: 8px; }
+  .polja input, .polja textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--rub-jak); border-radius: 10px; background: var(--povrsina); color: var(--tinta); min-width: 0; }
+  .adresa { display: flex; align-items: center; gap: 6px; }
+  .adresa input { flex: 1; }
+  .polja .gumb { margin-top: 14px; align-self: flex-start; }
+  .greska { color: var(--greska); background: var(--greska-blago); padding: 8px 12px; border-radius: 10px; font-weight: 600; margin: 0; }
+</style>

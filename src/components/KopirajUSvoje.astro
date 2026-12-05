@@ -4,10 +4,13 @@
 // Stranica mora već provjeriti da gledatelj smije vidjeti predmet.
 import type { MojaOrganizacija } from "../lib/org/clanovi";
 import type { Podrijetlo, VrstaKopije } from "../lib/org/kopije";
+import { KOLACIC_ORG, trenutnaOrganizacija } from "../lib/org/organizacije";
+import IzborOrganizacije from "./IzborOrganizacije.astro";
 
 interface Props { vrsta: VrstaKopije; id: number; ciljevi: MojaOrganizacija[]; podrijetlo: Podrijetlo; kopirano: string | null }
 const { vrsta, id, ciljevi, podrijetlo, kopirano } = Astro.props;
 const n = podrijetlo.kopija;
+const trenutna = trenutnaOrganizacija(ciljevi, Astro.cookies.get(KOLACIC_ORG)?.value);
 const d = n % 10, s = n % 100;
 const kopija = `${n} ${d === 1 && s !== 11 ? "kopija" : d >= 2 && d <= 4 && (s < 12 || s > 14) ? "kopije" : "kopija"}`;
 const sto = vrsta === "zadatak" ? "zadatka" : vrsta === "biljeznica" ? "bilježnice" : "zbirke";
@@ -31,9 +34,7 @@ const uz = vrsta === "zbirka" ? " Zbirka je privatna dok joj ne promijeniš vidl
     <form method="post" action="/admin/api/kopiraj" data-kopiraj>
       <input type="hidden" name="vrsta" value={vrsta} />
       <input type="hidden" name="id" value={id} />
-      {ciljevi.length === 1
-        ? <input type="hidden" name="org" value={ciljevi[0].id} />
-        : <label class="sitno">u <select name="org">{ciljevi.map((o) => <option value={o.id}>{o.moja ? `${o.ime} (moje)` : o.ime}</option>)}</select></label>}
+      <IzborOrganizacije ciljevi={ciljevi} trenutna={trenutna} />
       <button class="gumb mali" type="submit" title="Napravi svoju kopiju koju možeš mijenjati; slike i izgovori su zajednički">Kopiraj u svoje</button>
     </form>
   )}
@@ -50,6 +51,5 @@ const uz = vrsta === "zbirka" ? " Zbirka je privatna dok joj ne promijeniš vidl
 <style>
   .kopiraj { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; }
   .kopiraj form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
-  .kopiraj select { max-width: 220px; }
   .poruka { padding: 12px 16px; }
 </style>
