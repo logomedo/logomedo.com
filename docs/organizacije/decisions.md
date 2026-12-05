@@ -368,3 +368,53 @@ zbirka 403, promjena uloge 403 → A Uređuje → B spremi 200 (autor i organiza
 `?org=` → A ne uklanja sebe (poruka vlasnik) → A ukloni B → B zbirka, zadatak, spremi i članovi 404; bez prijave
 302. Poslije: testni zadatak, zbirka i zahtjev obrisani, handle A `k3`, `javni_profil` 0, `limit_uredaja` NULL,
 testne sesije i uređaji (≥ 15:44 UTC) obrisani.
+
+## S7 (5. 12. 2026.)
+
+**700. Kopije su `src/lib/org/kopije.ts`**, ruta `POST /admin/api/kopiraj` (`vrsta` = zadatak | biljeznica | zbirka,
+`id`, `org`), komponenta `KopirajUSvoje.astro` na zadatku, bilježnici i zbirci (ne na obrisanoj zbirci). Cilj su
+`ciljeviKopije` = `mojeOrganizacije` bez Read (kao nova zbirka, odluka 607); jedna organizacija = skriveno polje,
+više = izbor. Ishodi: izvor koji ne vidim 404, cilj gdje nisam član 404, cilj gdje sam Read 403 (odluka 14), obrisan
+izvor 400 za Write (ostali ga ne vide, 404). Read član izvora smije kopirati u svoju (odluka 5). Superadmin nema
+prednost u cilju: kopira samo u organizacije gdje je član, bez retka `korisnici` 400 (potvrditi).
+
+**701. Jedan D1 batch sa skupnim `INSERT … SELECT`**, pa broj naredbi ne ovisi o broju zadataka: zadatak 3 naredbe,
+bilježnica 5, zbirka do 8. Novi zadaci se unutar batcha prepoznaju po privremenoj oznaci `legacy_path =
+'kopija:<uuid>'` (izvan transakcije je nitko ne vidi), zadnja naredba je briše. Ograničenje `KOPIJA_MAX_ZADATAKA =
+500` po kopiji (zbirka sa svim bilježnicama), više = 400. Mjereno: 500 zadataka u jednom batchu na `node:sqlite`
+(test), na stagingu zbirka s 5 zadataka; limit D1 „1000 upita po pozivu Workera” tako ne vrijedi. Veću zbirku na D1
+izmjeriti u S9 ako zatreba (potvrditi).
+
+**702. Dvostruki klik: idempotentno u SQL-u, bez potvrde.** Prva naredba batcha ne upisuje ništa ako isti autor ima
+neobrisanu kopiju istog izvora u istoj organizaciji mlađu od `PROZOR_SEKUNDI = 60`; ostale naredbe tada ne nalaze
+novi redak i ne rade ništa. Odgovor je 303 na postojeću kopiju s `?kopirano=vec` („nova nije potrebna”). Utrka dvaju
+istodobnih zahtjeva za zbirku i bilježnicu pada na UNIQUE (adresa, poveznica) i cijeli batch se poništi. Gumb se uz to
+isključi pri slanju. Namjerna druga kopija nakon 60 s radi (`-2` u adresi). Potvrda (confirm) nije potrebna jer je
+kopija privatna i obrisiva (potvrditi).
+
+**703. Što se kopira.** Zadatak: vrsta, područje, naslov, uputa, stil, okvir, aktivna verzija izvora kao verzija 1;
+vidljivost `privatno`, `autor_id` = ja, `izvor_id` = izvor (izravni, ne prvi u lancu). Bilježnica: naslov, podnaslov,
+tema, stil, **`javna = 0`** (poveznica za roditelje ne radi dok je autor ne objavi), nova poveznica `<izvor>-kopija`
+(`-2`…, poveznica je globalna), zadaci iz organizacije bilježnice i neobrisani, istim redom. Zbirka: naziv, opis,
+vidljivost **privatno**, adresa slobodna u cilju, stavke istim redom; zadatak koji je i izravno i u bilježnici
+kopira se jednom. Ne kopira se: obrisani i tuđi (iz druge organizacije) zadaci, slike, izgovori (dijele se po
+tekstu), riječi, rješavanja, djeca (odluka 6). Naslov ostaje isti (bez „(kopija)”); razliku nosi „Kopirano od”.
+
+**704. Migracija `0053_kopije.sql`**: `biljeznice.izvor_id REFERENCES biljeznice(id) ON DELETE SET NULL` (bilježnica
+se briše stvarno, pa kopija tada ostaje bez izvora), indeksi `biljeznice_izvor` i `zadaci_izvor`. Zadaci i zbirke se
+brišu meko, pa njihov izvor ostaje. Staging 5. 12. (bookmark prije: `0000003b-00000000-00005138-ddabad137d6c12e5e3783e2aff947404`).
+
+**705. Podrijetlo i broj kopija** (`podrijetlo`): „Kopirano od <organizacija> / <naslov>” s poveznicom samo dok izvor
+smijem vidjeti i nije obrisan; inače samo „Kopirano”, bez imena (izvor koji je postao privatan ne odaje naslov).
+Broj kopija = neobrisane kopije u svim organizacijama (i onima koje gledatelj ne vidi, samo broj, kao GitHub), na
+zadatku, bilježnici i zbirci; prikazuje se kad je veći od 0.
+
+**706. Staging (5. 12.):** migracija 0053, deploy `029368b0` (pregazio `04c7e993`, S6). e2e curlom (A sa sadržajem, B
+bez; profil A javan s testnim imenom): A javna zbirka s 3 zadatka i bilježnicom (3 zadatka, jedan zajednički) → B
+vidi „Kopiraj u svoje” → kopija 303 `?kopirano=1`, drugi klik 303 `?kopirano=vec`, 1 nova zbirka, **5 novih zadataka
+s `izvor_id` (N = 5)**, oznaka `legacy_path` 0, bilježnica `-kopija` nejavna; kopija „Kopirano od” s poveznicom,
+izvor „1 kopija”; B mijenja kopiju zadatka (200), izvor nepromijenjen; zadatak izvan zbirki 404, cilj A (nije član)
+404, B Read u A: cilj A 403, privatni zadatak A u svoju 303, nakon uklanjanja 404; tuđi `Origin` 403, bez prijave 401.
+Snimke 390 px (playwright-core): zbirka i kopija bez vodoravnog pomicanja; urednik zadatka 448 px od postojećeg
+uređivača kola slova, ne od S7. Poslije: kopije, testne zbirke i članstvo obrisani, handle A `k3`, `javni_profil` 0,
+`limit_uredaja` NULL, testne sesije i uređaji (≥ 15:56 UTC) obrisani.

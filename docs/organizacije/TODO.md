@@ -45,7 +45,7 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 ## F3: fork i organizacije
 
-- [ ] Fork zadatka i zbirke, „kopirano od”, broj kopija → S7
+- [x] Fork zadatka i zbirke, „kopirano od”, broj kopija → S7 (`kopije.ts`, „Kopiraj u svoje”, migracija 0053, staging `029368b0`)
 - [ ] Nova organizacija (naziv, handle), popis mojih organizacija → S8
 
 ## F4: revizija i produkcija

@@ -91,4 +91,5 @@ zbirke (`/admin/zbirke`, `/admin/o/<handle>/<zbirka>`), čitanje tuđeg zadatka 
 javan profil (odluka 403); staging. S5 (5. 12.): prijateljstva (`/admin/prijatelji`, gumbi na profilu, broj u traci),
 „prijatelji” osobne organizacije = prijatelji vlasnika (odluka 503); staging. S6 (5. 12.): zahtjevi za pristup i članovi
 (`/admin/o/<handle>/clanovi`, uloge Čita / Uređuje / Admin, zadnji Admin, broj u traci), filtar organizacije na Zadacima;
-staging. Sljedeće: S7.
+staging. S7 (5. 12.): „Kopiraj u svoje” (zadatak, bilježnica, zbirka; `kopije.ts`, `/admin/api/kopiraj`), „Kopirano od”
+i broj kopija, migracija 0053; staging. Sljedeće: S8.
