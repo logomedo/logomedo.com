@@ -1,0 +1,55 @@
+---
+// „Kopiraj u svoje” i podrijetlo (docs/organizacije/, S7): „Kopirano od …” (poveznica samo ako izvor i dalje smiješ
+// vidjeti), broj kopija i forma na POST /admin/api/kopiraj. Cilj: organizacije gdje uređuješ (izbor kad ih je više).
+// Stranica mora već provjeriti da gledatelj smije vidjeti predmet.
+import type { MojaOrganizacija } from "../lib/org/clanovi";
+import type { Podrijetlo, VrstaKopije } from "../lib/org/kopije";
+
+interface Props { vrsta: VrstaKopije; id: number; ciljevi: MojaOrganizacija[]; podrijetlo: Podrijetlo; kopirano: string | null }
+const { vrsta, id, ciljevi, podrijetlo, kopirano } = Astro.props;
+const n = podrijetlo.kopija;
+const d = n % 10, s = n % 100;
+const kopija = `${n} ${d === 1 && s !== 11 ? "kopija" : d >= 2 && d <= 4 && (s < 12 || s > 14) ? "kopije" : "kopija"}`;
+const sto = vrsta === "zadatak" ? "zadatka" : vrsta === "biljeznica" ? "bilježnice" : "zbirke";
+const uz = vrsta === "zbirka" ? " Zbirka je privatna dok joj ne promijeniš vidljivost." : vrsta === "biljeznica" ? " Bilježnica nije javna dok je ne objaviš." : "";
+---
+{kopirano && (
+  <p class="ploha poruka" id="kopirano">
+    {kopirano === "vec" ? "Kopija je napravljena maloprije, pa nova nije potrebna. Ovo je ta kopija." : `Ovo je tvoja kopija ${sto}. Slobodno je mijenjaj: izvor ostaje kakav je.${uz}`}
+  </p>
+)}
+<div class="kopiraj" id="kopiraj-u-svoje">
+  {podrijetlo.izvor && (
+    <span class="sitno blijedo" id="kopirano-od">
+      {podrijetlo.izvor.href
+        ? <>Kopirano od <a href={podrijetlo.izvor.href}>{podrijetlo.izvor.naziv}</a></>
+        : "Kopirano"}
+    </span>
+  )}
+  {n > 0 && <span class="sitno blijedo" id="broj-kopija" title="Koliko su puta drugi (ili ti) ovo kopirali u svoje">{kopija}</span>}
+  {ciljevi.length > 0 && (
+    <form method="post" action="/admin/api/kopiraj" data-kopiraj>
+      <input type="hidden" name="vrsta" value={vrsta} />
+      <input type="hidden" name="id" value={id} />
+      {ciljevi.length === 1
+        ? <input type="hidden" name="org" value={ciljevi[0].id} />
+        : <label class="sitno">u <select name="org">{ciljevi.map((o) => <option value={o.id}>{o.moja ? `${o.ime} (moje)` : o.ime}</option>)}</select></label>}
+      <button class="gumb mali" type="submit" title="Napravi svoju kopiju koju možeš mijenjati; slike i izgovori su zajednički">Kopiraj u svoje</button>
+    </form>
+  )}
+</div>
+<script>
+  // Dvostruki klik: gumb se isključi pri prvom slanju (poslužitelj ionako ne pravi drugu kopiju, odluka 702).
+  for (const f of document.querySelectorAll<HTMLFormElement>("form[data-kopiraj]")) {
+    f.addEventListener("submit", () => {
+      const b = f.querySelector("button");
+      if (b) { b.disabled = true; b.textContent = "Kopiram…"; }
+    });
+  }
+</script>
+<style>
+  .kopiraj { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 0 0 14px; }
+  .kopiraj form { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; }
+  .kopiraj select { max-width: 220px; }
+  .poruka { padding: 12px 16px; }
+</style>

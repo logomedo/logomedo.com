@@ -5,6 +5,8 @@
 // vidi, a ne smije pisati: svaki POST 403. Adresa zbirke je jedinstvena u organizaciji.
 import AdminOkvir from "../../../../components/AdminOkvir.astro";
 import Ikona from "../../../../components/Ikona.astro";
+import KopirajUSvoje from "../../../../components/KopirajUSvoje.astro";
+import { ciljeviKopije, podrijetlo } from "../../../../lib/org/kopije";
 import { ucitajGledatelja } from "../../../../lib/org/baza";
 import { VRSTE, jeVrsta } from "../../../../lib/zadaci/vrste";
 import {
@@ -60,6 +62,8 @@ const kandidati = pise && !zb.obrisan_at ? await kandidatiZaZbirku(zb) : { zadac
 const zadataka = stavke.filter((s) => s.vrsta === "zadatak").length;
 const biljeznica = stavke.length - zadataka;
 const iz = `?iz=${zb.org_handle}/${zb.handle}`;
+// Kopiraj u svoje (S7): cilj su organizacije gdje uređujem; podrijetlo i broj kopija.
+const [ciljevi, odakle] = await Promise.all([ciljeviKopije(g), podrijetlo(g, "zbirka", zb.id)]);
 const nazivZadatka = (naslov: string, vrsta: string | null) => naslov || (vrsta && jeVrsta(vrsta) ? VRSTE[vrsta].naziv : "Zadatak");
 const poruka = Astro.url.searchParams.has("nova") ? "Zbirka je napravljena. Dodaj joj zadatke i bilježnice ispod."
   : Astro.url.searchParams.has("spremljeno") ? "Spremljeno." : "";
@@ -85,6 +89,7 @@ const poruka = Astro.url.searchParams.has("nova") ? "Zbirka je napravljena. Doda
     <div class="obavijest obrisana">Zbirka je obrisana i nitko je osim tebe ne vidi.
       <form method="post"><button class="gumb mali" name="akcija" value="vrati" type="submit">Vrati zbirku</button></form></div>
   )}
+  {!zb.obrisan_at && <KopirajUSvoje vrsta="zbirka" id={zb.id} ciljevi={ciljevi} podrijetlo={odakle} kopirano={Astro.url.searchParams.get("kopirano")} />}
   {poruka && !greska && <p class="ploha poruka">{poruka}</p>}
   {greska && <p class="ploha poruka greska" role="alert">{greska} Ništa nije spremljeno.</p>}
   {pise && zb.vidljivost === "javno" && !zb.profil_javan && !zb.obrisan_at && (

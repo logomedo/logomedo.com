@@ -1,6 +1,8 @@
 ---
 import AdminOkvir from "../../../../components/AdminOkvir.astro";
 import Ikona from "../../../../components/Ikona.astro";
+import KopirajUSvoje from "../../../../components/KopirajUSvoje.astro";
+import { ciljeviKopije, podrijetlo } from "../../../../lib/org/kopije";
 import { glasoviRijeci, nazivPodrucja, podrucja as svaPodrucja, stilovi as sviStilovi, sveRijeci, zadatakZaGledatelja } from "../../../../lib/zadaci/baza";
 import { jeVrsta, normaliziraj, VRSTE, type Vrsta } from "../../../../lib/zadaci/vrste";
 import { slozNacrt, type Nacrt } from "../../../../lib/zadaci/nacrt";
@@ -62,6 +64,8 @@ if (!novi && Astro.request.method === "POST" && (await Astro.request.formData())
   return Astro.redirect(`/admin/zadaci/${z.id}?zvukova=${n}`, 303);
 }
 const zvuci = novi ? [] : await stanjeZvukova(await tekstoviZadatka());
+// Kopiraj u svoje (S7): cilj su organizacije gdje uređujem; podrijetlo i broj kopija.
+const [ciljevi, odakle] = novi ? [[], null] : await Promise.all([ciljeviKopije(g), podrijetlo(g, "zadatak", z.id)]);
 const zvukaOdobreno = zvuci.filter((x) => x.odobren).length;
 const zvukaZaPregled = zvuci.filter((x) => !x.odobren && x.kandidata).length;
 const zvukaURedu = zvuci.filter((x) => !x.odobren && !x.kandidata && x.u_redu).length;
@@ -111,6 +115,7 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
       </form>
     </div>}
   </div>
+  {odakle && <KopirajUSvoje vrsta="zadatak" id={z.id} ciljevi={ciljevi} podrijetlo={odakle} kopirano={Astro.url.searchParams.get("kopirano")} />}
   {novi && (
     <div class="ploha z-nacrt" id="nacrt-traka" role="note">
       <div>

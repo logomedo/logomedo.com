@@ -1,6 +1,8 @@
 ---
 import AdminOkvir from "../../../../components/AdminOkvir.astro";
 import Ikona from "../../../../components/Ikona.astro";
+import KopirajUSvoje from "../../../../components/KopirajUSvoje.astro";
+import { ciljeviKopije, podrijetlo } from "../../../../lib/org/kopije";
 import { biljeznicaZaGledatelja, generirajSlike, obrisi, provjeriPolja, spremi, stanjeSlika, tekstoviBiljeznice, zadaciBiljeznice } from "../../../../lib/biljeznice";
 import { dodajZvukove, stanjeZvukova } from "../../../../lib/zvukovi";
 import { izgovorZa } from "../../../../lib/zvukovi-tekst";
@@ -19,6 +21,8 @@ let b = await biljeznicaZaGledatelja(id, g);
 if (!b) return new Response("Nema te bilježnice", { status: 404 });
 const iz = /^[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}$/.test(Astro.url.searchParams.get("iz") ?? "") ? Astro.url.searchParams.get("iz")! : null;
 
+// Kopiraj u svoje (S7): cilj su organizacije gdje uređujem; podrijetlo i broj kopija.
+const [ciljevi, odakle] = await Promise.all([ciljeviKopije(g), podrijetlo(g, "biljeznica", id)]);
 let poruka = "";
 let greska = "";
 if (Astro.request.method === "POST") {
@@ -94,6 +98,7 @@ const bez = stanje.filter((s) => !s.odobrena && !s.kandidata && !s.u_redu).lengt
     </div>
   </div>
 
+  <KopirajUSvoje vrsta="biljeznica" id={b.id} ciljevi={ciljevi} podrijetlo={odakle} kopirano={Astro.url.searchParams.get("kopirano")} />
   {poruka && !greska && <p class="ploha poruka">{poruka}</p>}
   {greska && <p class="ploha poruka greska">{greska} Ništa nije spremljeno.</p>}
   {b.pise && !zadaci.length && <p class="ploha poruka">Bilježnica još nema zadataka: odaberi ih u „Dodaj zadatak na kraj” i spremi.</p>}
