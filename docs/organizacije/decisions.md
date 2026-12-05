@@ -271,3 +271,39 @@ dijete, bilježnica, zbirka) 403, na privatnu zbirku 404; „Dijete rješava” 
 302 na login. POST bez zaglavlja `Origin` middleware odbija (403), pa ga curl mora slati. Snimke (playwright-core):
 stranica zbirke vlasnika i čitatelja (390 px), urednik čitatelja na Ispisu. Poslije: testne zbirke obrisane, handle A
 vraćen na `k3`, `javni_profil` svima 0, `limit_uredaja` NULL, testne sesije i uređaji (≥ 15:25 UTC) obrisani.
+
+## S5 (5. 12. 2026.)
+
+**500. Prijateljstva su `src/lib/org/prijatelji.ts`**, bez nove migracije (tablica `prijateljstva` iz 0052, jedan
+redak po paru kroz `prijateljstva_par`). Stanja: zahtjev → prihvaćeno / odbijeno; povlačenje i uklanjanje brišu
+redak (nakon uklanjanja novi zahtjev ide odmah). Dvostruki zahtjev ne radi ništa; unakrsni (drugi je meni već poslao)
+= prihvaćeno, i kad je pošiljateljev profil skriven, jer se on javio prvi. Ishodi: nedopušteno i nepostojeće 404
+(odluka 14), sebi 400, odbijen prije roka 429. Radnje (i one s profila) idu kroz POST `/admin/prijatelji`
+(`akcija` = zahtjev | prihvati | odbij | povuci | ukloni; `natrag` samo `/admin/o/<handle>`).
+
+**501. Rok nakon odbijanja: 30 dana** (odluka 7, broj potvrđen bez promjene; potvrditi). Rok vrijedi samo za istog
+pošiljatelja; onaj koji je odbio smije sam poslati zahtjev odmah (redak se okreće). Odbijeni zahtjev se ne može
+povući (inače bi povlačenje zaobišlo rok). Pošiljatelj na profilu vidi „Zahtjev nije prihvaćen; novi možeš poslati
+od <datum>”; onaj koji je odbio ne vidi ništa (potvrditi: druga opcija je sakriti odbijanje kao „Zahtjev poslan”).
+
+**502. Tko smije poslati zahtjev:** profil primatelja mi je vidljiv kao običnom korisniku (javan, ili sam član ili
+prijatelj njegove osobne organizacije) **ili** smo članovi iste neobrisane organizacije; primatelj mora biti aktivan.
+Superadmin ovdje nema prednost (skriven profil ostaje skriven i za zahtjeve). Prijateljstvo je samo između osoba:
+gumb je samo na profilu osobne organizacije.
+
+**503. Vidljivost „prijatelji”** (`ucitajGledatelja`, pravilo u `pristup.ts` nepromijenjeno): osobna organizacija =
+članovi + prijatelji **vlasnika** (ne i prijatelji drugih Admina koje S6 doda u osobnu organizaciju); dodatna
+organizacija (S8) = članovi + prijatelji **bilo kojeg njenog Admina**. Zamjenjuje odluku 105 za osobne organizacije.
+Razlog: osobna je profil jedne osobe; tuđi prijatelji ne bi smjeli vidjeti njene zbirke kroz suradnika.
+
+**504. `/admin/prijatelji`**: Zahtjevi za tebe (Prihvati / Odbij), Prijatelji (Ukloni), Poslani zahtjevi (Povuci).
+Prikazuje ime i ime profila (privremeni `k<broj>` se ne prikazuje), nikad e-mail; deaktivirani korisnici se ne
+prikazuju i ne broje. Dolazni nemaju poveznicu na profil (može biti skriven dok zahtjev ne prihvatiš). U traci je
+„Prijatelji” u dnu, uz „Moj profil”, s brojem dolaznih (samo područje Sadržaj). Obavijest mailom nema (odluka 8).
+Na profilu: Dodaj prijatelja / Zahtjev poslan + Povuci / Prihvati + Odbij / Prijatelji + Ukloni prijatelja.
+
+**505. Staging (5. 12.):** bez migracije. Deploy `3afcf9f5` (pregazio `27ce557e`, S4). e2e curlom (A sa sadržajem, B
+bez): A javan profil (testno ime), zbirka „prijatelji”: B 404 → zahtjev (303, dvostruki bez novog retka, „Zahtjev
+poslan”) → B još 404 → B prihvaća svoj (404) → A vidi 1 dolazni, broj 1 u traci, bez e-maila B → A prihvaća → B 200,
+A vidi skriven profil B, POST B na zbirku 403 → B uklanja → B 404, 0 redaka; bez prijave 302. Poslije: testna
+zbirka i prijateljstvo obrisani, handle A `k3`, `javni_profil` 0, `limit_uredaja` NULL, testne sesije i uređaji obrisani.

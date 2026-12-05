@@ -36,8 +36,8 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 ## F2: ljudi
 
-- [ ] Prijateljstva: zahtjev, prihvati, odbij, povuci, ukloni, `/admin/prijatelji`, broj u traci → S5
-- [ ] Vidljivost „prijatelji” → S5
+- [x] Prijateljstva: zahtjev, prihvati, odbij, povuci, ukloni, `/admin/prijatelji`, broj u traci → S5 (`prijatelji.ts`, staging `3afcf9f5`)
+- [x] Vidljivost „prijatelji” → S5 (osobna: prijatelji vlasnika; dodatna: prijatelji Admina, odluka 503; e2e zelen)
 - [ ] Zahtjev za pristup organizaciji, Admin odobrava s ulogom, članovi, promjena uloge, uklanjanje, zadnji Admin → S6
 - [ ] Write član uređuje zadatke, bilježnice i zbirke organizacije → S6
 

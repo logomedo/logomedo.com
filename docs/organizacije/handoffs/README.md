@@ -30,7 +30,7 @@ Handoff se mijenja samo prema naprijed.
 | S2 | Zadaci i bilježnice kroz organizaciju | gotovo | b27e921 | 560 | autorFiltar uklonjen, test po ruti; staging `513de5e0`, ručna provjera bez razlike; odluke 200–212 |
 | S3 | Handle i javni profil | gotovo | 5e492fb | 570 | Postavke, `/admin/o/<handle>`, `/admin/o`, „Moj profil”; staging `2734c840`, e2e curl A/B zelen; odluke 300–305 |
 | S4 | Zbirke, čitanje tuđeg | gotovo | 2891c41 | 585 | `/admin/zbirke`, zbirka, čitanje kroz zbirku (403 na POST); javna samo uz javan profil (403, auto); staging `27ce557e`, e2e A/B zelen; odluke 400–408 |
-| S5 | Prijateljstva | | | | |
+| S5 | Prijateljstva | gotovo | b74e606 | 594 | `prijatelji.ts`, `/admin/prijatelji`, gumbi na profilu, broj u traci; „prijatelji” osobne = prijatelji vlasnika (503); staging `3afcf9f5`, e2e A/B zelen; odluke 500–505 |
 | S6 | Članstva i zahtjevi za pristup | | | | |
 | S7 | Fork | | | | |
 | S8 | Dodatne organizacije | | | | može se preskočiti |
