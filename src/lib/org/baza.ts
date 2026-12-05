@@ -1,0 +1,43 @@
+// Upiti za pravo pristupa (docs/organizacije/). Učitava gledatelja po zahtjevu (odluka 13, bez
+// predmemorije); samo pravilo je u pristup.ts.
+import { env } from "cloudflare:workers";
+import type { Uloga } from "../admin/ovlasti.ts";
+import { napraviGledatelja, type Gledatelj, type UlogaOrg, type ZbirkaPristup } from "./pristup.ts";
+
+/** Članstva u neobrisanim organizacijama i organizacije čiji je neki Admin prihvaćeni prijatelj. */
+export async function ucitajGledatelja(
+  s: { uloga: Uloga; korisnikId: number | null },
+  db: D1Database = env.DB,
+): Promise<Gledatelj> {
+  if (s.korisnikId == null) return napraviGledatelja(s);
+  const [clanstva, prijatelji] = await db.batch([
+    db.prepare(
+      `SELECT c.org_id, c.uloga FROM clanstva c JOIN organizacije o ON o.id = c.org_id
+       WHERE c.korisnik_id = ?1 AND o.obrisan_at IS NULL`,
+    ).bind(s.korisnikId),
+    db.prepare(
+      `SELECT DISTINCT c.org_id FROM prijateljstva p
+       JOIN clanstva c ON c.uloga = 'admin' AND c.korisnik_id = CASE WHEN p.od_id = ?1 THEN p.za_id ELSE p.od_id END
+       WHERE p.status = 'prihvaceno' AND (p.od_id = ?1 OR p.za_id = ?1)`,
+    ).bind(s.korisnikId),
+  ]);
+  return napraviGledatelja(
+    s,
+    clanstva.results as { org_id: number; uloga: UlogaOrg }[],
+    (prijatelji.results as { org_id: number }[]).map((r) => r.org_id),
+  );
+}
+
+/** Zbirke (s vidljivošću i stanjem organizacije) u kojima je zadatak ili bilježnica. */
+export async function zbirkeStavke(
+  vrsta: "zadatak" | "biljeznica",
+  id: number,
+  db: D1Database = env.DB,
+): Promise<ZbirkaPristup[]> {
+  const stupac = vrsta === "zadatak" ? "s.zadatak_id" : "s.biljeznica_id";
+  return (await db.prepare(
+    `SELECT z.org_id, z.vidljivost, z.obrisan_at, o.obrisan_at AS org_obrisan_at
+     FROM zbirka_stavke s JOIN zbirke z ON z.id = s.zbirka_id JOIN organizacije o ON o.id = z.org_id
+     WHERE ${stupac} = ?`,
+  ).bind(id).all<ZbirkaPristup>()).results;
+}

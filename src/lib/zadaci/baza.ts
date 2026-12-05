@@ -2,6 +2,7 @@
 // na mjestu; čim postoji rješavanje, spremanje otvara novu verziju (docs/zadaci.md).
 import { env } from "cloudflare:workers";
 import { adminEmails } from "../admin/sesija";
+import { naredbeOsobneOrg } from "../org/osobna";
 import type { AutorFiltar } from "../admin/vlasnistvo";
 import { brojSlogova, izvediRimu } from "./rima";
 import type { RijecGlasova } from "./listic-glas";
@@ -42,11 +43,15 @@ export async function korisnikId(email: string): Promise<number> {
     if (!r) throw new Error("korisnik nije u bazi (logoped nastaje iz pozivnice)");
     return r.id;
   }
-  const r = await DB().prepare(
-    `INSERT INTO korisnici (email, uloga) VALUES (?, 'admin')
-     ON CONFLICT(email) DO UPDATE SET email = excluded.email RETURNING id`,
-  ).bind(e).first<{ id: number }>();
-  return r!.id;
+  const db = DB();
+  const [r] = await db.batch([
+    db.prepare(
+      `INSERT INTO korisnici (email, uloga) VALUES (?, 'admin')
+       ON CONFLICT(email) DO UPDATE SET email = excluded.email RETURNING id`,
+    ).bind(e),
+    ...naredbeOsobneOrg(db, e),
+  ]);
+  return (r.results[0] as { id: number }).id;
 }
 
 const SQL_RIJECI = `SELECT r.id, r.rijec, r.rima AS rima_rucno, r.vrsta, (SELECT i.grupa FROM istoznacnice i WHERE i.rijec_id = r.id) AS grupa FROM rijeci r`;
@@ -216,8 +221,12 @@ export async function postaviLogopedskiMod(email: string, ukljucen: boolean) {
     await DB().prepare("UPDATE korisnici SET logopedski_mod = ? WHERE email = ?").bind(ukljucen ? 1 : 0, e).run();
     return;
   }
-  await DB().prepare(
-    `INSERT INTO korisnici (email, uloga, logopedski_mod) VALUES (?, 'admin', ?)
-     ON CONFLICT(email) DO UPDATE SET logopedski_mod = excluded.logopedski_mod`,
-  ).bind(e, ukljucen ? 1 : 0).run();
+  const db = DB();
+  await db.batch([
+    db.prepare(
+      `INSERT INTO korisnici (email, uloga, logopedski_mod) VALUES (?, 'admin', ?)
+       ON CONFLICT(email) DO UPDATE SET logopedski_mod = excluded.logopedski_mod`,
+    ).bind(e, ukljucen ? 1 : 0),
+    ...naredbeOsobneOrg(db, e),
+  ]);
 }

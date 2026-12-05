@@ -7,6 +7,7 @@ import { adminEmails, randomToken, sha256Hex } from "./sesija";
 import { novaGrupa, sZapisom, zapisNastalih, zapisSkupa, type Zapis } from "../aktivnost";
 import { oznakaKljuca, type NoviPasskey } from "./passkey";
 import { ZADANI_LIMIT } from "./ovlasti";
+import { naredbeOsobneOrg } from "../org/osobna";
 
 export const POZIV_SATI = 72;
 
@@ -157,6 +158,8 @@ export function naredbeIskoristenja(tokenHash: string, kljuc: NoviPasskey, label
       `INSERT INTO admin_passkeys (id, email, public_key, counter, transports, label, created_at, rp_id)
        SELECT ?, p.email, ?, ?, ?, ?, ?, ? ${MOJA}`,
     ).bind(kljuc.id, kljuc.publicKey, kljuc.counter, kljuc.transports, oznakaKljuca(label), at, kljuc.rpId, tokenHash, kljuc.id),
+    // Osobna organizacija (docs/organizacije/, odluka 4); samo ako je ovaj batch potrošio pozivnicu.
+    ...naredbeOsobneOrg(db, { sql: "SELECT p.email FROM pozivi p WHERE p.token_hash = ? AND p.passkey_id = ?", args: [tokenHash, kljuc.id] }),
   ];
   return { naredbe, potrosnja: 1 };
 }
