@@ -307,3 +307,64 @@ bez): A javan profil (testno ime), zbirka „prijatelji”: B 404 → zahtjev (3
 poslan”) → B još 404 → B prihvaća svoj (404) → A vidi 1 dolazni, broj 1 u traci, bez e-maila B → A prihvaća → B 200,
 A vidi skriven profil B, POST B na zbirku 403 → B uklanja → B 404, 0 redaka; bez prijave 302. Poslije: testna
 zbirka i prijateljstvo obrisani, handle A `k3`, `javni_profil` 0, `limit_uredaja` NULL, testne sesije i uređaji obrisani.
+
+## S6 (5. 12. 2026.)
+
+**600. Članstva su `src/lib/org/clanovi.ts`**, bez nove migracije (`clanstva`, `zahtjevi_clanstva` iz 0052; modul nije
+`clanstva.ts` jer test ruta S4 u rutama zabranjuje riječ `clanstva`, znak SQL-a u ruti). Zahtjev smije poslati onaj
+kome je profil organizacije vidljiv kao običnom korisniku (isto pravilo kao `smijeVidjetiProfil`; superadmin nema
+prednost, kao 502, i ne dobiva gumb jer nije član tuđih, odluka 12). Poruka do 500 znakova, nije obavezna. Jedan
+otvoreni po paru (`zahtjevi_clanstva_otvoren`); dvostruki i zahtjev člana ne rade ništa. Povlači samo podnositelj
+(`povucen`). Ishodi: nepostojeće i nedopušteno 404 (odluka 14), ne-Admin član na radnju Admina 403, neispravno 400.
+
+**601. Odluka o zahtjevu**: Admin (i superadmin) odobrava s ulogom (zadano Čita) ili odbija; članstvo i stanje
+zahtjeva u istom batchu, odobrenje samo dok je `ceka`. Već član zadržava svoju ulogu. Zahtjev deaktiviranog korisnika
+se ne broji, ne prikazuje i može se samo odbiti.
+
+**602. Rok nakon odbijanja: 30 dana** (`ODBIJENO_DANA` iz prijateljstava, odluka 501), samo za istog podnositelja;
+profil mu piše „Pristup nije odobren; novi zahtjev možeš poslati od <datum>” (potvrditi, kao 501).
+
+**603. Zadnji Admin i vlasnik.** Vlasnik osobne organizacije uvijek ostaje Admin: ne mijenja mu se uloga, ne uklanja
+se i ne odlazi (odluka 4). Promjena uloge ili odlazak ne smije ostaviti organizaciju bez **aktivnog** Admina
+(neaktivni se ne broje). Čuvar je u SQL-u (`CUVAJ_ADMINA`, protiv utrke), poruka iz provjere prije. Svaki član može
+sam otići („Napusti”); sadržaj koji je napravio ostaje organizaciji (`org_id`), `autor_id` ostaje njegov.
+
+**604. Stranica `/admin/o/<handle>/clanovi`** (rezervirana adresa, odluka 401): vide je članovi i superadmin (članovi
+se vide međusobno, odluka 9), ostali 404. Admin vidi zahtjeve (ime, ime profila, poruka; nikad e-mail) s izborom
+uloge, mijenja uloge i uklanja; ostali vide popis i „Napusti”. Uloge u UI-ju: „Čita”, „Uređuje”, „Admin”. Radnje s
+profila (zatraži, povuci) idu na istu rutu kao POST; `natrag` samo na profil iste organizacije. Greška zahtjeva s
+profila (preduga poruka, rok) vraća se kao tekst, jer nečlan nema tu stranicu (potvrditi; rijetko: `maxlength` i rok
+na profilu to sprječavaju).
+
+**605. Profil**: „Zatraži pristup” (sklopiva forma s porukom) tko vidi profil a nije član; „Pristup zatražen” +
+Povuci; član vidi „Članovi” (Admin s brojem zahtjeva) i obavijest o svojoj ulozi. `Profil.moj` je sada samo vlastiti
+profil (vlasnik osobne; za dodatnu Admin): Admin tuđe osobne ne dobiva „Uredi profil” ni svoje prijateljske gumbe.
+Novo `Profil.uloga` i `Profil.upravlja`.
+
+**606. Broj u traci** (`Brojac` „pristupa”) je na „Moj profil”: otvoreni zahtjevi u organizacijama gdje je korisnik
+Admin. Dok ih ima, `/admin/o/ja` vodi na članove prve takve organizacije (prvo osobne), inače na profil.
+
+**607. Write i Read** nisu tražili novi kod pristupa: S1/S2/S4 već čitaju pravo kroz `filtarCitanja`/`filtarPisanja`
+i `smijePisati`. Read vidi sve (i privatne) zbirke, zadatke i bilježnice organizacije, ne sprema (API 403, zbirka
+403), nema koša. Write sprema zadatke, bilježnice i zbirke organizacije; `autor_id` postojećeg se ne mijenja.
+**Nova zbirka** dobiva izbor organizacije (gdje uređujem) kad ih je više; `autor_id` = ja, `org_id` = izabrana.
+**Novi zadatak i bilježnica** i dalje nastaju u osobnoj organizaciji: izbor „trenutne” organizacije je paket S8
+(stavka 2), jer nacrt zadatka nastaje u pregledniku i ide kroz više formi (potvrditi).
+
+**608. „Gotovi zadaci” dobivaju filtar po organizaciji** (`?org=<handle>`: Svi / Moji / <organizacija>) samo kad je
+gledatelj član više organizacija. Popis i dalje čita `filtarCitanja` (sve organizacije u kojima je član).
+
+**609. Aktivnost i Poništi/Vrati** (pitanje orkestratoru, odgovor a, auto, potvrditi): ostaje kao sada, svatko vidi i
+poništava samo svoje izmjene (`aktivnostFiltar` = e-mail); Admin ne vidi izmjene Write članova u Aktivnosti. Razlog:
+dnevnik pamti e-mail (`tko`), koji se drugima ne prikazuje, i `aktivnost.ts` je izvan opsega lanca. Uklonjeni član ne
+može poništiti svoju staru izmjenu bilježnice (traži pravo pisanja, S2). Opcija b (Admin vidi izmjene bilježnica
+organizacije s imenom umjesto e-maila) je moguća stavka za S9.
+
+**610. Staging (5. 12.):** bez migracije. Deploy `04c7e993` (pregazio `3afcf9f5`, S5). e2e curlom (A sa sadržajem,
+B bez; testni zadatak i privatna zbirka u A, profil A javan s testnim imenom): B privatna zbirka, zadatak i članovi
+404 → zahtjev 303 (dvostruki bez novog retka), „Pristup zatražen” → A „Moj profil” 302 na članove, vidi poruku,
+broj 1 u traci, bez e-maila B → B sam ne odobrava (404) → A odobri Čita → B zbirka i zadatak 200, spremi 403, POST
+zbirka 403, promjena uloge 403 → A Uređuje → B spremi 200 (autor i organizacija nepromijenjeni), zadatak u filtru
+`?org=` → A ne uklanja sebe (poruka vlasnik) → A ukloni B → B zbirka, zadatak, spremi i članovi 404; bez prijave
+302. Poslije: testni zadatak, zbirka i zahtjev obrisani, handle A `k3`, `javni_profil` 0, `limit_uredaja` NULL,
+testne sesije i uređaji (≥ 15:44 UTC) obrisani.

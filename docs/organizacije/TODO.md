@@ -38,8 +38,10 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 - [x] Prijateljstva: zahtjev, prihvati, odbij, povuci, ukloni, `/admin/prijatelji`, broj u traci → S5 (`prijatelji.ts`, staging `3afcf9f5`)
 - [x] Vidljivost „prijatelji” → S5 (osobna: prijatelji vlasnika; dodatna: prijatelji Admina, odluka 503; e2e zelen)
-- [ ] Zahtjev za pristup organizaciji, Admin odobrava s ulogom, članovi, promjena uloge, uklanjanje, zadnji Admin → S6
-- [ ] Write član uređuje zadatke, bilježnice i zbirke organizacije → S6
+- [x] Zahtjev za pristup organizaciji, Admin odobrava s ulogom, članovi, promjena uloge, uklanjanje, zadnji Admin → S6 (`clanovi.ts`, `/admin/o/<handle>/clanovi`, staging `04c7e993`)
+- [x] Write član uređuje zadatke, bilježnice i zbirke organizacije → S6 (e2e zelen; filtar organizacije na Zadacima, organizacija nove zbirke)
+- [ ] Novi zadatak i bilježnica u izabranoj organizaciji (sada osobna, odluka 607) → S8
+- [ ] (moguće) Admin vidi izmjene bilježnica organizacije u Aktivnosti, s imenom (odluka 609 b) → S9
 
 ## F3: fork i organizacije
 

@@ -89,4 +89,6 @@ kroz organizaciju (`pristup.ts` na svim mjestima, `autorFiltar` uklonjen), test 
 Postavke „Javni profil” (ime profila, opis, opt-in), `/admin/o/<handle>`, traženje `/admin/o`, „Moj profil”; staging. S4 (5. 12.):
 zbirke (`/admin/zbirke`, `/admin/o/<handle>/<zbirka>`), čitanje tuđeg zadatka i bilježnice kroz zbirku, javna zbirka samo uz
 javan profil (odluka 403); staging. S5 (5. 12.): prijateljstva (`/admin/prijatelji`, gumbi na profilu, broj u traci),
-„prijatelji” osobne organizacije = prijatelji vlasnika (odluka 503); staging. Sljedeće: S6.
+„prijatelji” osobne organizacije = prijatelji vlasnika (odluka 503); staging. S6 (5. 12.): zahtjevi za pristup i članovi
+(`/admin/o/<handle>/clanovi`, uloge Čita / Uređuje / Admin, zadnji Admin, broj u traci), filtar organizacije na Zadacima;
+staging. Sljedeće: S7.
