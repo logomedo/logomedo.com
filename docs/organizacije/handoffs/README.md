@@ -15,6 +15,10 @@ Plan je u `docs/organizacije/plan.md`, odluke u `docs/organizacije/decisions.md`
    njihova „da” ili popisa izmjena (pitanje na vrhu `S5.md`). (b) S10 (produkcija) ne počinje bez korisnikova „go”
    (pitanje na vrhu `S10.md`).
 
+**Odgovoreno unaprijed (5. 12. 2026.):** korisnik je oba vrata i S8 odobrio unaprijed („sve autonomno do kraja na
+produkciju”); odgovori su na vrhu `S5.md`, `S8.md` i `S10.md`. Lanac staje samo na neuspjeloj provjeri, na uvjetu u
+`S10.md` ili na passkeyu.
+
 Handoff se mijenja samo prema naprijed.
 
 ## Stanje lanca

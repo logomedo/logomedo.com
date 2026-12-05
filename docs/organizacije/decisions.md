@@ -74,3 +74,7 @@ s dva testna korisnika (+aliasi).
 deploy s nje; produkcija tek u S10 (merge u `main`).
 
 **19. Javnost plana.** Repo je javan: plan, fixturei i `research/` bez e-mailova, imena testera i sadržaja zadataka.
+
+**20. Autonomno do produkcije** (5. 12. 2026., korisnik). Vrata nakon S4 i prije S10 odobrena unaprijed, S8 se radi.
+Produkcija ide bez pitanja ako su S9 revizija (bez otvorenih ZATVORITI), e2e i testovi zeleni. Zamjenjuje vrata iz
+plana; zaštita ostaje uvjet u `S10.md` i Time Travel bookmark prije migracije.
