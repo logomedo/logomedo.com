@@ -4,6 +4,7 @@
 // Nepostojeće i nedopušteno izgleda isto (404), a vidljivo bez prava pisanja je 403 (odluka 14).
 import { env } from "cloudflare:workers";
 import { normalizirajHandle } from "./handle.ts";
+import { profilJavanSql } from "./baza.ts";
 import { imaUlogu, smijePisati, smijeVidjetiZbirku, type Gledatelj, type Vidljivost } from "./pristup.ts";
 
 export const NAZIV_MAX = 80;
@@ -54,10 +55,13 @@ export interface ZbirkaRed {
   org_obrisan_at: string | null;
   /** Naziv organizacije, za osobnu ime vlasnika (nikad e-mail). */
   org_ime: string;
+  /** Profil organizacije je javan; bez toga je „javno” kao „privatno” (odluka 403). */
+  profil_javan: number;
 }
 
 const SQL_ZBIRKA = `SELECT z.id, z.org_id, z.handle, z.naziv, z.opis, z.vidljivost, z.autor_id, z.updated_at, z.obrisan_at,
-    o.handle AS org_handle, o.obrisan_at AS org_obrisan_at, COALESCE(o.naziv, NULLIF(trim(k.ime), ''), o.handle) AS org_ime
+    o.handle AS org_handle, o.obrisan_at AS org_obrisan_at, COALESCE(o.naziv, NULLIF(trim(k.ime), ''), o.handle) AS org_ime,
+    ${profilJavanSql()} AS profil_javan
   FROM zbirke z JOIN organizacije o ON o.id = z.org_id LEFT JOIN korisnici k ON k.id = o.osobna_korisnik_id`;
 
 const BROJEVI = `(SELECT COUNT(*) FROM zbirka_stavke s JOIN zadaci t ON t.id = s.zadatak_id AND t.obrisan_at IS NULL

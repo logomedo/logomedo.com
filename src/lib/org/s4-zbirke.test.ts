@@ -70,6 +70,27 @@ beforeEach(async () => {
   gAna = await gledatelj(ana);
   gBoris = await gledatelj(boris);
   gSa = await ucitajGledatelja({ uloga: "superadmin", korisnikId: await zadaci.korisnikId(SA) }, db());
+  // Javne zbirke drugi vide samo uz javan profil (odluka 403); Ana ga ima, ostali ne.
+  await spremiJavniProfil({ korisnikId: ana, orgId: await orgOd(ANA) }, { handle: "ana-c", javni: "1", opis: "" }, db());
+});
+
+test("skriven profil: javna zbirka i njen zadatak se drugima ponašaju kao privatni (odluka 403)", async () => {
+  const z = await zbirka(gAna, ANA, "Javna", "javno");
+  const t = await noviZadatak(ANA, "Kroz javnu");
+  await dodajStavke(z.id, gAna, "zadatak", [t], db());
+  const gDora = await gledatelj(dora);
+  assert.ok(await ucitajZbirku("ana-c", z.adresa, gDora, db()));
+  assert.ok(await zadaci.zadatakZaGledatelja(t, gDora));
+  // Ana isključi javni profil: ni zbirka ni zadatak (404); ona sama i dalje vidi i piše.
+  await spremiJavniProfil({ korisnikId: ana, orgId: await orgOd(ANA) }, { handle: "ana-c", javni: "", opis: "" }, db());
+  assert.equal(await ucitajZbirku("ana-c", z.adresa, gDora, db()), null);
+  assert.equal(await zadaci.zadatakZaGledatelja(t, gDora), null);
+  assert.equal(stanje(await urediZbirku(z.id, gDora, { naziv: "x", opis: "", vidljivost: "javno" }, db())), 404);
+  assert.equal((await ucitajZbirku("ana-c", z.adresa, gAna, db()))?.pise, true);
+  // Deaktiviran vlasnik: isto.
+  await spremiJavniProfil({ korisnikId: ana, orgId: await orgOd(ANA) }, { handle: "ana-c", javni: "1", opis: "" }, db());
+  await db().prepare("UPDATE korisnici SET aktivan = 0 WHERE id = ?").bind(ana).run();
+  assert.equal(await zadaci.zadatakZaGledatelja(t, gDora), null);
 });
 
 // ---- Stvaranje i adresa ----

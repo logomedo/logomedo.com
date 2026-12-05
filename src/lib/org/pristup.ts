@@ -25,6 +25,11 @@ export interface ZbirkaPristup {
   obrisan_at: string | null;
   /** Obrisana organizacija skriva sve svoje (odluka 16). */
   org_obrisan_at?: string | null;
+  /**
+   * Profil organizacije je javan (opt-in, izabran handle, aktivan vlasnik; odluka 9). Bez toga se „javno”
+   * ponaša kao „privatno” (odluka 403). SQL: `profilJavanSql` u baza.ts. Dodatne organizacije zasad 0.
+   */
+  profil_javan: boolean | number;
 }
 
 export interface SadrzajPristup {
@@ -78,7 +83,8 @@ export function smijeUpravljati(g: Gledatelj, orgId: number | null): boolean {
 
 /**
  * Zbirka: član (bilo koja uloga) vidi sve zbirke svoje organizacije; „prijatelji” još prijatelj
- * organizacije; „javno” svaki prijavljeni (odluka 2d). Obrisanu zbirku vide samo oni koji je mogu
+ * organizacije; „javno” svaki prijavljeni (odluka 2d), ali samo dok je profil organizacije javan
+ * (odluka 403; inače kao „privatno”, jer je profil opt-in, odluka 9). Obrisanu zbirku vide samo oni koji je mogu
  * vratiti (Write/Admin, superadmin).
  */
 export function smijeVidjetiZbirku(g: Gledatelj, z: ZbirkaPristup): boolean {
@@ -86,7 +92,7 @@ export function smijeVidjetiZbirku(g: Gledatelj, z: ZbirkaPristup): boolean {
   if (z.org_obrisan_at) return false;
   if (z.obrisan_at) return imaUlogu(g, z.org_id, "write");
   if (ulogaUOrg(g, z.org_id)) return true;
-  if (z.vidljivost === "javno") return true;
+  if (z.vidljivost === "javno") return !!z.profil_javan;
   if (z.vidljivost === "prijatelji") return jePrijatelj(g, z.org_id);
   return false;
 }

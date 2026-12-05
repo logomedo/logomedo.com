@@ -91,7 +91,7 @@ const obrisana = Astro.url.searchParams.has("obrisana");
         <legend>Tko je vidi</legend>
         {VIDLJIVOSTI.map((v) => (
           <label class="kvacica"><input type="radio" name="vidljivost" value={v} checked={unos.vidljivost === v} /> {NAZIV_VIDLJIVOSTI[v]}
-            <span class="blijedo sitno">{v === "privatno" ? "samo ti" : v === "prijatelji" ? "ti i prijatelji (prijatelji stižu uskoro; dotad samo ti)" : "svi prijavljeni logopedi"}</span></label>
+            <span class="blijedo sitno">{v === "privatno" ? "samo ti" : v === "prijatelji" ? "ti i prijatelji (prijatelji stižu uskoro; dotad samo ti)" : "svi prijavljeni logopedi (uz javni profil)"}</span></label>
         ))}
       </fieldset>
       <button class="gumb glavni" type="submit"><Ikona ime="plus" /> Napravi zbirku</button>

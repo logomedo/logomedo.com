@@ -33,17 +33,17 @@ const VIDLJIVOSTI: Vidljivost[] = ["privatno", "prijatelji", "javno"];
 for (const [ime, ocek] of Object.entries(ZBIRKA)) {
   VIDLJIVOSTI.forEach((v, i) => {
     test(`zbirka ${v}: ${ime} → ${ocek.ziva[i] ? "vidi" : "404"}`, () => {
-      assert.equal(smijeVidjetiZbirku(tko[ime], { org_id: ORG, vidljivost: v, obrisan_at: null }), ocek.ziva[i]);
+      assert.equal(smijeVidjetiZbirku(tko[ime], { org_id: ORG, vidljivost: v, obrisan_at: null, profil_javan: true }), ocek.ziva[i]);
     });
     test(`obrisana zbirka ${v}: ${ime} → ${ocek.obrisana ? "vidi (koš)" : "404"}`, () => {
-      assert.equal(smijeVidjetiZbirku(tko[ime], { org_id: ORG, vidljivost: v, obrisan_at: "2026-12-01" }), ocek.obrisana);
+      assert.equal(smijeVidjetiZbirku(tko[ime], { org_id: ORG, vidljivost: v, obrisan_at: "2026-12-01", profil_javan: true }), ocek.obrisana);
     });
   });
 }
 
 test("obrisana organizacija: zbirke i sadržaj vidi samo superadmin, piše samo superadmin", () => {
   for (const [ime, g] of Object.entries(tko)) {
-    const z = { org_id: ORG, vidljivost: "javno" as const, obrisan_at: null, org_obrisan_at: "2026-12-01" };
+    const z = { org_id: ORG, vidljivost: "javno" as const, obrisan_at: null, org_obrisan_at: "2026-12-01", profil_javan: true };
     assert.equal(smijeVidjetiZbirku(g, z), ime === "superadmin", ime);
     assert.equal(smijeVidjetiSadrzaj(g, { org_id: ORG, org_obrisan_at: "2026-12-01" }), ime === "superadmin", ime);
     assert.equal(smijePisati(g, { org_id: ORG, org_obrisan_at: "2026-12-01" }), ime === "superadmin", ime);
@@ -60,7 +60,7 @@ const SADRZAJ: Record<string, { izvan: boolean; javna: boolean; prijatelji: bool
   stranac: { izvan: false, javna: true, prijatelji: false, privatna: false, obrisanaJavna: false, obrisan: false, pise: false },
 };
 
-const zb = (v: Vidljivost, obrisan_at: string | null = null) => ({ org_id: ORG, vidljivost: v, obrisan_at });
+const zb = (v: Vidljivost, obrisan_at: string | null = null) => ({ org_id: ORG, vidljivost: v, obrisan_at, profil_javan: true });
 
 for (const [ime, o] of Object.entries(SADRZAJ)) {
   const g = tko[ime];
@@ -77,7 +77,7 @@ for (const [ime, o] of Object.entries(SADRZAJ)) {
 }
 
 test("zadatak tuđe organizacije u zbirci treće organizacije ne otvara pristup bez prava na tu zbirku", () => {
-  const zbirkaTrece = { org_id: 30, vidljivost: "privatno" as const, obrisan_at: null };
+  const zbirkaTrece = { org_id: 30, vidljivost: "privatno" as const, obrisan_at: null, profil_javan: true };
   assert.equal(smijeVidjetiSadrzaj(tko.stranac, { org_id: ORG }, [zbirkaTrece]), false);
   assert.equal(smijeVidjetiSadrzaj(tko.stranac, { org_id: ORG }, [zbirkaTrece, zb("javno")]), true, "dovoljna je jedna vidljiva zbirka");
 });
@@ -139,5 +139,12 @@ test("profil: bez opt-ina vide ga samo članovi, prijatelji i superadmin; s opt-
     assert.equal(smijeVidjetiProfil(g, p(true, false)), blizak, `javan bez handlea: ${ime}`);
     assert.equal(smijeVidjetiProfil(g, p(true, true, false)), blizak, `deaktiviran vlasnik: ${ime}`);
     assert.equal(smijeVidjetiProfil(g, { ...p(true), org_obrisan_at: "2026-12-01" }), ime === "superadmin", `obrisana: ${ime}`);
+  }
+});
+
+test("javna zbirka uz skriven profil (odluka 403): kao privatna, članovi i dalje vide", () => {
+  for (const [ime, ocek] of Object.entries(ZBIRKA)) {
+    const z = { org_id: ORG, vidljivost: "javno" as const, obrisan_at: null, profil_javan: 0 };
+    assert.equal(smijeVidjetiZbirku(tko[ime], z), ocek.ziva[0], ime);
   }
 });

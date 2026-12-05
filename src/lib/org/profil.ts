@@ -137,7 +137,9 @@ export async function ucitajProfil(ulaz: string, g: Gledatelj, db: D1Database = 
        (SELECT COUNT(*) FROM zbirka_stavke s WHERE s.zbirka_id = z.id AND s.biljeznica_id IS NOT NULL) AS biljeznica
      FROM zbirke z WHERE z.org_id = ? AND z.obrisan_at IS NULL ORDER BY z.updated_at DESC, z.id DESC`,
   ).bind(o.id).all<ZbirkaNaProfilu & { org_id: number; obrisan_at: string | null }>()).results
-    .filter((z) => smijeVidjetiZbirku(g, { ...z, org_obrisan_at: o.obrisan_at }))
+    .filter((z) => smijeVidjetiZbirku(g, {
+      ...z, org_obrisan_at: o.obrisan_at, profil_javan: javni && pristup.izabran_handle && pristup.vlasnik_aktivan,
+    }))
     .map(({ id, handle, naziv, opis, vidljivost, zadataka, biljeznica }) => ({ id, handle, naziv, opis, vidljivost, zadataka, biljeznica }));
   return {
     orgId: o.id, handle: o.handle, ime: (o.naziv ?? o.ime ?? "").trim() || o.handle, opis: o.opis ?? "",

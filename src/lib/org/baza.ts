@@ -4,6 +4,15 @@ import { env } from "cloudflare:workers";
 import type { Uloga } from "../admin/ovlasti.ts";
 import { napraviGledatelja, type Gledatelj, type UlogaOrg, type ZbirkaPristup } from "./pristup.ts";
 
+/**
+ * SQL izraz „profil organizacije je javan” (pristup.ts `profil_javan`, odluka 403), isto pravilo kao
+ * `smijeVidjetiProfil` za strance: osobna organizacija, „Javni profil” uključen, vlasnik aktivan, handle
+ * izabran (nije privremeni `k<broj>`). `o` = organizacije, `k` = korisnici (LEFT JOIN na vlasnika).
+ */
+export const profilJavanSql = (o = "o", k = "k") =>
+  `(${o}.osobna_korisnik_id IS NOT NULL AND ${k}.javni_profil = 1 AND ${k}.aktivan = 1
+    AND NOT (${o}.handle GLOB 'k[0-9]*' AND substr(${o}.handle, 2) NOT GLOB '*[^0-9]*'))`;
+
 /** Članstva u neobrisanim organizacijama i organizacije čiji je neki Admin prihvaćeni prijatelj. */
 export async function ucitajGledatelja(
   s: { uloga: Uloga; korisnikId: number | null },
@@ -43,8 +52,9 @@ export async function zbirkeStavke(
          AND z.org_id = (SELECT org_id FROM zadaci WHERE id = ?1))`
     : `s.biljeznica_id = ?1`;
   return (await db.prepare(
-    `SELECT DISTINCT z.id, z.org_id, z.vidljivost, z.obrisan_at, o.obrisan_at AS org_obrisan_at
+    `SELECT DISTINCT z.id, z.org_id, z.vidljivost, z.obrisan_at, o.obrisan_at AS org_obrisan_at, ${profilJavanSql()} AS profil_javan
      FROM zbirka_stavke s JOIN zbirke z ON z.id = s.zbirka_id JOIN organizacije o ON o.id = z.org_id
+     LEFT JOIN korisnici k ON k.id = o.osobna_korisnik_id
      WHERE ${kroz}`,
   ).bind(id).all<ZbirkaPristup>()).results;
 }
