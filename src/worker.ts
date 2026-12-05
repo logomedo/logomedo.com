@@ -30,7 +30,9 @@ export default {
         m.ack();
       } catch (e) {
         console.error(`zvuk posao ${(m.body as PorukaZvuka).posao}: ${e}`);
-        const pauza = e instanceof GreskaElevenLabs && e.status === 429 ? 120 : 60;
+        // Račun (neplaćeno, znakovi) se ne sredi za minutu: dulja pauza, do ~10 h kroz max_retries 6;
+        // posao ostaje „čeka” pa ga „Pogurni red” vrati kad se račun sredi.
+        const pauza = e instanceof GreskaElevenLabs ? (e.racun ? 1800 : e.status === 429 ? 120 : 60) : 60;
         m.retry({ delaySeconds: pauza * Math.min(m.attempts, 5) });
       }
     }

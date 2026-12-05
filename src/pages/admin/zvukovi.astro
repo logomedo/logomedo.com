@@ -13,6 +13,7 @@ import {
   type TabIzgovora,
 } from "../../lib/zvukovi";
 import { KvotaPrekoracena } from "../../lib/kvota";
+import { pretplataKes, zastojRacuna } from "../../lib/elevenlabs";
 import { IZGOVOR_VEC_ODOBREN } from "../../lib/zvukovi";
 import { pregledFiltar } from "../../lib/admin/vlasnistvo";
 import { imenaKorisnika, posiljateljiNaPregledu } from "../../lib/zatrazio";
@@ -69,14 +70,17 @@ if (Astro.request.method === "POST") {
   return Astro.redirect(u.pathname + u.search, 303);
 }
 
-const [brojevi, skupine, greske, glas, imena, posiljatelji] = await Promise.all([
+const [brojevi, skupine, greske, glas, imena, posiljatelji, plan] = await Promise.all([
   brojeviIzgovora(vidi),
   tab === "greske" ? Promise.resolve([]) : skupineIzgovora(tab, vidi),
   tab === "greske" ? greskeIzgovora(email) : Promise.resolve([]),
   postavka("zvuk_glas"),
   superadmin ? imenaKorisnika() : Promise.resolve(new Map<string, string>()),
   superadmin ? posiljateljiNaPregledu() : Promise.resolve([]),
+  pretplataKes(),
 ]);
+// Račun ElevenLabsa zaustavljen (neplaćeno, znakovi): novi izgovori čekaju u redu, odobreni se i dalje čuju.
+const zastoj = zastojRacuna(plan);
 const zaFiltar = posiljatelji.filter((p) => p.zvukovi > 0 || p.email === korisnik?.toLowerCase());
 const poslao = (z: { zatrazio: string | null }) => (z.zatrazio ? imena.get(z.zatrazio) ?? z.zatrazio : "nepoznato");
 const imeGlasa = glas
@@ -102,6 +106,12 @@ const provjera = (z: { provjera: string; prijepis: string | null }) =>
         {glas ? <>Glas: <b>{imeGlasa}</b></> : <b class="greska">Glas nije odabran</b>}</span>
     )}
   </div>
+  {zastoj && (
+    <p class="ploha obavijest zastoj" role="alert">
+      <b>Nove snimke izgovora trenutno se ne rade.</b> Što je već odobreno, djeca i dalje čuju; novo čeka u redu i snimit će se samo kad se sredi.
+      {superadmin && <> ElevenLabs: {zastoj}. Nakon plaćanja na elevenlabs.io klikni „Pogurni red” u tabu Nije uspjelo.</>}
+    </p>
+  )}
   {poruka && <p class="ploha obavijest" role="status">{poruka}</p>}
 
   {superadmin && (zaFiltar.length > 0 || korisnik) && (
@@ -322,6 +332,7 @@ const provjera = (z: { provjera: string; prijepis: string | null }) =>
   .filtar-korisnika select { font: inherit; padding: 6px 10px; border: 1px solid var(--rub-jak); border-radius: 10px; background: var(--povrsina); color: var(--tinta); }
   .poslao { font-weight: 600; color: var(--med-tamno); }
   .obavijest { padding: 10px 16px; margin-bottom: 16px; }
+  .zastoj { border-left: 4px solid var(--greska); }
   .greska { color: var(--greska); }
   .tabovi { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 20px; }
   .tab { min-height: 40px; display: inline-flex; align-items: center; padding: 0 14px; border-radius: 999px; text-decoration: none;

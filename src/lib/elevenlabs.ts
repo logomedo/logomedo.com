@@ -5,20 +5,39 @@ import { KONTEKST, NOSAC, razloziNacin } from "./zvukovi-tekst";
 
 const API = "https://api.elevenlabs.io/v1";
 
-/** Greška s HTTP statusom: 429 i 5xx se ponavljaju kasnije (`privremena`). */
+/**
+ * Kodovi (`detail.status`/`detail.code`) kad ElevenLabs odbije zbog računa, ne zbog zahtjeva: neplaćena
+ * pretplata (401 payment_issue, 5. 12. 2026.) ili potrošeni znakovi. Prođu kad se račun sredi.
+ */
+const KODOVI_RACUNA = new Set(["payment_issue", "payment_required", "quota_exceeded", "insufficient_credits"]);
+
+/** Greška s HTTP statusom: 429, 5xx i greške računa se ponavljaju kasnije (`privremena`). */
 export class GreskaElevenLabs extends Error {
   // Bez parametarskog svojstva (`public status`): node --test (strip-only TS) ga ne podržava.
   status: number;
-  constructor(status: number, poruka: string) { super(poruka); this.status = status; }
-  get privremena() { return this.status === 429 || this.status >= 500; }
+  kod: string;
+  constructor(status: number, poruka: string, kod = "") { super(poruka); this.status = status; this.kod = kod; }
+  /** Račun (plaćanje, znakovi), ne zahtjev: posao čeka dok se račun ne sredi. */
+  get racun() { return KODOVI_RACUNA.has(this.kod); }
+  get privremena() { return this.status === 429 || this.status >= 500 || this.racun; }
+}
+
+/** Poruka i kod iz ElevenLabs tijela greške (`{"detail": "…"}` ili `{"detail": {status, code, message}}`). */
+export function razloziGresku(tijelo: string): { poruka: string; kod: string } {
+  try {
+    const d = JSON.parse(tijelo).detail;
+    if (typeof d === "string") return { poruka: d, kod: "" };
+    return { poruka: d?.message ?? tijelo, kod: String(d?.status ?? d?.code ?? "") };
+  } catch { return { poruka: tijelo, kod: "" }; }
 }
 
 async function provjeri(r: Response, sto: string): Promise<Response> {
   if (r.ok) return r;
-  const t = (await r.text()).slice(0, 300);
-  let poruka = t;
-  try { const d = JSON.parse(t).detail; poruka = typeof d === "string" ? d : d?.message ?? t; } catch { /* tekst */ }
-  throw new GreskaElevenLabs(r.status, `${sto}: HTTP ${r.status} ${poruka}`);
+  const { poruka, kod } = razloziGresku((await r.text()).slice(0, 500));
+  const tekst = KODOVI_RACUNA.has(kod)
+    ? `${sto}: ElevenLabs račun je zaustavljen (${kod === "quota_exceeded" ? "potrošeni znakovi" : "neplaćena pretplata"}); posao čeka dok se ne sredi.`
+    : `${sto}: HTTP ${r.status} ${poruka.slice(0, 300)}`;
+  throw new GreskaElevenLabs(r.status, tekst, kod);
 }
 
 export async function izgovori(tekst: string, glasId: string, model: string, prethodni?: string): Promise<ArrayBuffer> {
@@ -113,7 +132,7 @@ export async function obrisiGlas(voiceId: string): Promise<void> {
   if (r.status !== 404) await provjeri(r, "Brisanje glasa");
 }
 
-export interface Pretplata { tier: string; character_count: number; character_limit: number; voice_slots_used: number; voice_limit: number; can_use_instant_voice_cloning: boolean; can_use_professional_voice_cloning: boolean }
+export interface Pretplata { tier: string; status?: string; character_count: number; character_limit: number; voice_slots_used: number; voice_limit: number; can_use_instant_voice_cloning: boolean; can_use_professional_voice_cloning: boolean }
 
 /** Plan računa (dozvola `user_read`); null ako ključ to ne smije. */
 export async function pretplata(): Promise<Pretplata | null> {
@@ -121,4 +140,22 @@ export async function pretplata(): Promise<Pretplata | null> {
     const r = await fetch(`${API}/user/subscription`, { headers: { "xi-api-key": env.ELEVENLABS_API_KEY } });
     return r.ok ? ((await r.json()) as Pretplata) : null;
   } catch { return null; }
+}
+
+/** Zašto izgovor stoji (neplaćena pretplata, potrošeni znakovi) ili null ako je račun u redu. */
+export function zastojRacuna(p: Pretplata | null): string | null {
+  if (!p) return null;
+  if (p.status && !["active", "trialing", "free"].includes(p.status)) return `pretplata nije plaćena (${p.status})`;
+  if (p.character_limit > 0 && p.character_count >= p.character_limit) return "potrošeni su svi znakovi ovog mjeseca";
+  return null;
+}
+
+let zadnjaPretplata: { kad: number; p: Pretplata | null } | null = null;
+
+/** `pretplata()` s 5 min memorije po izolatu: za natpis na /admin/zvukovi bez poziva pri svakom otvaranju. */
+export async function pretplataKes(): Promise<Pretplata | null> {
+  if (zadnjaPretplata && Date.now() - zadnjaPretplata.kad < 5 * 60_000) return zadnjaPretplata.p;
+  const p = await pretplata();
+  zadnjaPretplata = { kad: Date.now(), p };
+  return p;
 }
