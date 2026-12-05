@@ -75,7 +75,7 @@ const tema = TEME[b.tema];
 const odobrenih = stanje.filter((s) => s.odobrena).length;
 const bez = stanje.filter((s) => !s.odobrena && !s.kandidata && !s.u_redu).length;
 ---
-<AdminOkvir naslov={b.naslov} aktivno="biljeznice">
+<AdminOkvir naslov={b.naslov} aktivno={b.pise ? "biljeznice" : "zbirke"}>
   <div class="naslov">
     <div>
       {iz ? <a class="mrvice" href={`/admin/o/${iz}`}><Ikona ime="natrag" velicina={16} /> Zbirka</a>

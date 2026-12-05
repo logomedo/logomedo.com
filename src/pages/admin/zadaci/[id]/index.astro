@@ -89,7 +89,7 @@ const podaci = {
 // JSON u <script type="application/json">: „</” se ne smije pojaviti doslovno.
 const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
 ---
-<AdminOkvir naslov={z.naslov || VRSTE[z.vrsta].naziv} aktivno="zadaci">
+<AdminOkvir naslov={z.naslov || VRSTE[z.vrsta].naziv} aktivno={pise ? "zadaci" : "zbirke"}>
   <div class="z-zaglavlje">
     <div>
       {iz ? <a class="mrvice" href={`/admin/o/${iz}`}><Ikona ime="natrag" velicina={16} /> Zbirka</a>
