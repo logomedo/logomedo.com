@@ -16,6 +16,7 @@ Aplikacija (Astro 7 + Cloudflare Workers + D1 + R2). Radni prostor iznad (`..`) 
 - Kuponi na `/pristup` (`?kupon=KOD`, auto-odobravanje bez „Odobri”, `/admin/uprava/kuponi`): `docs/kuponi.md`.
 - Naplata i računi kroz domovina-fiskal (ITalk tenant; simulirana uplata na `/admin/uprava/zahtjevi`, popis na `/admin/uprava/uplate`, zasad samo staging): `docs/naplata.md`.
 - Uređaji (limit istovremenih uređaja po računu, protiv dijeljenja; `UREDAJI_PROVEDBA`): `docs/uredaji.md`.
+- Organizacije, profili, zbirke, prijatelji, članovi i „Kopiraj u svoje” (`/admin/o/...`, pravila samo u `src/lib/org/pristup.ts`): `docs/organizacije.md`.
 - Admin ima dva područja (`docs/uprava/plan.md`): Sadržaj (`/admin/...`) i Uprava (`/admin/uprava/...`, samo superadmin:
   korisnici, zahtjevi, uplate, pogodnosti, kuponi, poruke). Trake su u `src/lib/admin/navigacija.ts`.
 - Prije commita: `npm test && npm run check && npm run build`.

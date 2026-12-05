@@ -94,4 +94,5 @@ javan profil (odluka 403); staging. S5 (5. 12.): prijateljstva (`/admin/prijatel
 staging. S7 (5. 12.): „Kopiraj u svoje” (zadatak, bilježnica, zbirka; `kopije.ts`, `/admin/api/kopiraj`), „Kopirano od”
 i broj kopija, migracija 0053; staging. S8 (5. 12.): dodatne organizacije (`/admin/organizacije`, nova, najviše 3, „Radi u
 ovoj”), postavke s javnim profilom i brisanjem prazne (`/admin/o/<handle>/postavke`), trenutna organizacija za novi zadatak,
-bilježnicu, zbirku i kopiju, migracija 0054; staging. Sljedeće: S9.
+bilježnicu, zbirku i kopiju, migracija 0054; staging. S9 (5. 12.): revizija pristupa (jedan ZATVORITI zatvoren: e-mail autora
+članu tuđe organizacije), e2e cijelog scenarija A/B/C na stagingu, `docs/organizacije.md`, priprema za produkciju. Sljedeće: S10.

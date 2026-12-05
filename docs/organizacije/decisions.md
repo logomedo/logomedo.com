@@ -471,3 +471,33 @@ osobnu; bez prijave 302. Snimke 390 px (playwright-core): `/admin/organizacije`,
 vodoravnog pomicanja. Poslije: testne organizacije (5, 6) i sav njihov sadržaj, članstva, zahtjev, zapis aktivnosti o
 obrisanoj testnoj bilježnici, `limit_uredaja` NULL, testne sesije i uređaji (≥ 16:09 UTC) obrisani; provjera 0
 dodatnih organizacija, 0 zahtjeva, 0 zadataka bez organizacije.
+
+## S9 (5. 12. 2026.)
+
+**900. Aktivnost ostaje osobna (609 a, zamjenjuje otvoreni dio 609).** Pitanje orkestratoru (609 b: Admin vidi izmjene
+bilježnica organizacije s imenom umjesto e-maila); odgovor a, auto, potvrditi. Svatko vidi i poništava samo svoje
+izmjene. Revizija: prvi Admin organizacije koji traži pregled izmjena članova.
+
+**901. Revizija pristupa** (`research/2026-12-05-revizija.md`): svi ulazi lanca, jedan ZATVORITI, zatvoren u S9. Član
+tuđe organizacije (Čita/Uređuje) dobivao je e-mail autora zadatka u `#podaci` urednika (i u podacima popisa
+bilježnica). `autor` iz upita zadataka i bilježnica sad dobiva samo superadmin (`bezEmailaAutora`), i vlasnik ga više
+ne dobiva jer mu nigdje ne treba. Test `s9-revizija.test.ts`; `s4-zbirke.test.ts` usklađen.
+
+**902. `/admin/api/handle` otkriva samo zauzetost imena u adresi** (prijavljenima, bez imena osobe ni profila): nije
+problem dok je admin iza prijave (odluka 2b). Revizija: kad profil izađe na internet.
+
+**903. Staging (5. 12.):** bez migracije. Deploy `249ccbc6` (pregazio `af162335`, S8). e2e cijelog scenarija curlom
+(skripta u scratchpadu, 64 provjere, sve OK; A i B postojeći testni računi, C privremeni `@primjer.test` upisan u
+staging D1 s osobnom organizacijom): A uključi javni profil, tri zbirke (javno, prijatelji, privatno) s testnim
+zadacima → B nađe A u traženju, profil bez e-maila, javna 200, prijatelji i privatna 404 → B zahtjev prijateljstva,
+A prihvati → B prijatelji 200, privatna 404, zadatak kroz javnu „samo za čitanje”, spremanje 403 → C privatna 404,
+zatraži pristup (303 na profil), članovi 404 → A vidi zahtjev s imenom bez e-maila, C sam ne odobrava (404), A odobri
+Čita → C privatna i zadatak 200, „samo za čitanje”, u `#podaci` `"autor":""` i bez e-maila A, spremanje, uređivanje
+zbirke i promjena uloga 403 → S6 članovi: A uloga Uređuje 303, `natrag` tuđa adresa → članovi, `natrag` profil →
+profil, vlasnik sebi ne miče Admina (poruka) → B kopira javnu zbirku (303), 1 novi zadatak s `izvor_id`, B mijenja
+kopiju (200), original nepromijenjen, A vidi „1 kopija” → A ukloni C (privatna 404), B ukloni prijatelja (prijatelji
+404); tuđi `Origin` 403, bez prijave GET 302 / POST 401, `x-robots-tag: noindex`. Poslije: testni zadaci (3), zbirke
+(4), prijateljstvo, zahtjev, članstvo i korisnik C s organizacijom, sesije, uređaji i aktivnost od početka testa
+obrisani; A vraćen na `k3`, skriven, `limit_uredaja` NULL. Provjera: 0 zbirki, 0 prijateljstava, 0 zahtjeva,
+4 članstva, 4 korisnika, 0 zadataka bez organizacije.
+

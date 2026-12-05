@@ -41,7 +41,7 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 - [x] Zahtjev za pristup organizaciji, Admin odobrava s ulogom, članovi, promjena uloge, uklanjanje, zadnji Admin → S6 (`clanovi.ts`, `/admin/o/<handle>/clanovi`, staging `04c7e993`)
 - [x] Write član uređuje zadatke, bilježnice i zbirke organizacije → S6 (e2e zelen; filtar organizacije na Zadacima, organizacija nove zbirke)
 - [x] Novi zadatak i bilježnica u izabranoj organizaciji → S8 (trenutna organizacija, kolačić, „Spremi u”, odluka 804)
-- [ ] (moguće) Admin vidi izmjene bilježnica organizacije u Aktivnosti, s imenom (odluka 609 b) → S9
+- [x] ~~(moguće) Admin vidi izmjene bilježnica organizacije u Aktivnosti (609 b)~~ → ne, ostaje osobno (odluka 900, auto)
 
 ## F3: fork i organizacije
 
@@ -51,7 +51,7 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 ## F4: revizija i produkcija
 
-- [ ] Revizija ulaza (tablica kao rbac 18. 11.) bez otvorenih ZATVORITI → S9
-- [ ] e2e scenarij na stagingu, `docs/organizacije.md` → S9
-- [ ] (!) Vrata: „go” za produkciju → prije S10
+- [x] Revizija ulaza (tablica kao rbac 18. 11.) bez otvorenih ZATVORITI → S9 (`research/2026-12-05-revizija.md`, 1 zatvoren)
+- [x] e2e scenarij na stagingu, `docs/organizacije.md` → S9 (64/64, staging `249ccbc6`)
+- [x] (!) Vrata: „go” za produkciju → prije S10 (odobreno unaprijed, odluka 20; uvjet ispunjen, vrh `S10.md`)
 - [ ] Produkcija: migracije, deploy, provjera backfilla → S10
