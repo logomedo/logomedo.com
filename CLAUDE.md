@@ -44,3 +44,9 @@ apexa u S5 (odluka 500); DMARC `quarantine` je korisnikov korak nakon 2–4 tjed
 Plan od 25. 11. 2026. u `docs/angazman/` (`TODO.md`, `plan.md`, `decisions.md`, `handoffs/`), grana `angazman` u
 `../logomedo.com-landing`. „Nastavi angažman” znači prvi red koji nije „gotovo” u „Stanje lanca” u
 `docs/angazman/handoffs/README.md`; prompt je `SN.md`. Sve na stagingu; produkcija (S7) iza vrata.
+
+## Lanac: organizacije, profili, zbirke, fork
+
+Plan od 5. 12. 2026. u `docs/organizacije/` (`TODO.md`, `plan.md`, `decisions.md`, `handoffs/`), grana `organizacije`
+u `../logomedo.com-org` (worktree, S1 ga napravi). „Nastavi organizacije” znači prvi red koji nije „gotovo” u
+„Stanje lanca” u `docs/organizacije/handoffs/README.md`; prompt je `SN.md`. Staging; produkcija (S10) iza vrata.

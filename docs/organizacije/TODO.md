@@ -1,0 +1,53 @@
+# TODO: organizacije, profili, prijateljstva, zbirke, fork
+
+Radna lista. Čuva se u repou da napredak preživi između sesija. Označene stavke su gotove i provjerene
+(`npm test && npm run check && npm run build` zeleno). Odluke idu u [decisions.md](decisions.md).
+
+Plan po sesijama: [plan.md](plan.md). Handoff po sesiji: [handoffs/](handoffs/).
+
+Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnika · `→ Sn` planirana sesija
+
+## Već postoji (5. 12. 2026.)
+
+- [x] `zadaci.autor_id`, `biljeznice.autor_id`, `zadaci.izvor_id` (fork, neiskorišten), `zadaci.vidljivost` (neiskorišten)
+- [x] RBAC superadmin / logoped (`src/lib/admin/ovlasti.ts`), filtar vlasništva `autorFiltar` (`src/lib/admin/vlasnistvo.ts`)
+- [x] Profil u Postavkama: ime, e-mail (`src/lib/admin/profil.ts`)
+
+## F0: model i pristup (ništa vidljivo)
+
+- [ ] Popis svih mjesta koja odlučuju o vlasništvu (`autorFiltar`, `autor_id`, `korisnikId` u upitima zadataka i
+      bilježnica, `/api/v1`) → `research/` → S1
+- [ ] Mjerenje: korisnici bez retka (superadmin), zadaci/bilježnice čiji autor nije aktivan logoped, `legacy_path` → S1
+- [ ] Migracija: `organizacije`, `clanstva`, `zbirke`, `zbirka_stavke`, `prijateljstva`, `zahtjevi_clanstva`,
+      `zadaci.org_id`, `biljeznice.org_id`, `korisnici.handle`/`javni_profil`, + backfill → S1
+- [ ] `src/lib/org/pristup.ts` (`ulogaUOrg`, `smijeVidjeti`, `smijePisati`, filtar za SQL) + tablica testova → S1
+- [ ] Osobna organizacija nastaje i za novog korisnika (pozivnica, kupon) → S1
+- [ ] Sva mjesta iz popisa prelaze na `pristup.ts`; novi zadatak/bilježnica dobiva `org_id` → S2
+- [ ] Test „nepromijenjeno ponašanje” po ruti, `/api/v1` isto → S2
+
+## F1: profil i zbirke
+
+- [ ] Postavke: handle, „Javni profil”, kratki opis → S3
+- [ ] `/admin/o/<handle>`: profil (ime, opis, javne zbirke), traženje logopeda po imenu/handleu → S3
+- [ ] Zbirke: stvori/uredi/obriši, stavke (zadaci, bilježnice, redoslijed), vidljivost → S4
+- [ ] Tuđi zadatak i bilježnica samo za čitanje (pregled, Dijete rješava, PDF), bez spremanja → S4
+- [ ] (!) Vrata: korisnik i recenzentica pregledaju staging → nakon S4
+
+## F2: ljudi
+
+- [ ] Prijateljstva: zahtjev, prihvati, odbij, povuci, ukloni, `/admin/prijatelji`, broj u traci → S5
+- [ ] Vidljivost „prijatelji” → S5
+- [ ] Zahtjev za pristup organizaciji, Admin odobrava s ulogom, članovi, promjena uloge, uklanjanje, zadnji Admin → S6
+- [ ] Write član uređuje zadatke, bilježnice i zbirke organizacije → S6
+
+## F3: fork i organizacije
+
+- [ ] Fork zadatka i zbirke, „kopirano od”, broj kopija → S7
+- [ ] Nova organizacija (naziv, handle), popis mojih organizacija → S8
+
+## F4: revizija i produkcija
+
+- [ ] Revizija ulaza (tablica kao rbac 18. 11.) bez otvorenih ZATVORITI → S9
+- [ ] e2e scenarij na stagingu, `docs/organizacije.md` → S9
+- [ ] (!) Vrata: „go” za produkciju → prije S10
+- [ ] Produkcija: migracije, deploy, provjera backfilla → S10
