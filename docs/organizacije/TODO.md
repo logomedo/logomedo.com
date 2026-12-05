@@ -15,13 +15,14 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 ## F0: model i pristup (ništa vidljivo)
 
-- [ ] Popis svih mjesta koja odlučuju o vlasništvu (`autorFiltar`, `autor_id`, `korisnikId` u upitima zadataka i
+- [x] Popis svih mjesta koja odlučuju o vlasništvu (`autorFiltar`, `autor_id`, `korisnikId` u upitima zadataka i
       bilježnica, `/api/v1`) → `research/` → S1
-- [ ] Mjerenje: korisnici bez retka (superadmin), zadaci/bilježnice čiji autor nije aktivan logoped, `legacy_path` → S1
-- [ ] Migracija: `organizacije`, `clanstva`, `zbirke`, `zbirka_stavke`, `prijateljstva`, `zahtjevi_clanstva`,
-      `zadaci.org_id`, `biljeznice.org_id`, `korisnici.handle`/`javni_profil`, + backfill → S1
-- [ ] `src/lib/org/pristup.ts` (`ulogaUOrg`, `smijeVidjeti`, `smijePisati`, filtar za SQL) + tablica testova → S1
-- [ ] Osobna organizacija nastaje i za novog korisnika (pozivnica, kupon) → S1
+- [x] Mjerenje: korisnici bez retka (superadmin), zadaci/bilježnice čiji autor nije aktivan logoped, `legacy_path` → S1
+- [x] Migracija: `organizacije`, `clanstva`, `zbirke`, `zbirka_stavke`, `prijateljstva`, `zahtjevi_clanstva`,
+      `zadaci.org_id`, `biljeznice.org_id`, `korisnici.javni_profil` (handle samo na org, odluka 101), + backfill → S1
+      (`0052`, staging 5. 12., provjere 0)
+- [x] `src/lib/org/pristup.ts` (`ulogaUOrg`, `smijeVidjeti`, `smijePisati`, filtar za SQL) + tablica testova → S1
+- [x] Osobna organizacija nastaje i za novog korisnika (pozivnica, kupon) → S1
 - [ ] Sva mjesta iz popisa prelaze na `pristup.ts`; novi zadatak/bilježnica dobiva `org_id` → S2
 - [ ] Test „nepromijenjeno ponašanje” po ruti, `/api/v1` isto → S2
 

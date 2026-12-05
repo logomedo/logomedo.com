@@ -119,3 +119,56 @@ Linije su sa stanja grane `organizacije` na commitu `75ede39`.
 - **Djeca i rješavanja** (#53) ostaju vezani uz logopeda (`logoped_id`); u kodu nema upisa u `rjesavanja` („Dijete rješava” ne sprema), ali broj rješavanja (#2) i nova verzija pri spremanju (#6) gledaju rješavanja svih logopeda, što je ispravno i s org.
 - **Globalni brojači** (#48-#50) gledaju zadatke svih autora i trebaju tako ostati (brisanje pozadine ili riječi koju koristi tuđi zadatak mora pasti); S2 ih ne smije „popraviti” org filtrom.
 - **Izmjene zadataka nisu u dnevniku aktivnosti** (`Tablica` nema `zadaci`, #40), pa se brisanje i vraćanje zadatka vidi samo kroz koš (#9), ne kroz Poništi.
+
+## Mjerenje na staging D1 (5. 12. 2026., prije i poslije migracije 0052)
+
+Staging D1 je kopija produkcije. Samo čitanje i zbirno; naredbe:
+
+```sh
+q(){ CLOUDFLARE_ACCOUNT_ID=7dc7167b7e2e00923bfa7cd697df14e4 npx wrangler d1 execute logomedo-staging --remote --env staging --json --command "$1"; }
+q "SELECT uloga, aktivan, COUNT(*) n, SUM(legacy_uid IS NOT NULL) legacy FROM korisnici GROUP BY uloga, aktivan"
+q "SELECT COUNT(*) zadaci, SUM(obrisan_at IS NOT NULL) obrisani, SUM(legacy_path IS NOT NULL) legacy, SUM(izvor_id IS NOT NULL) izvor, COUNT(DISTINCT autor_id) autora FROM zadaci"
+q "SELECT k.uloga, k.aktivan, COUNT(*) zadaci, SUM(z.legacy_path IS NOT NULL) legacy, SUM(z.obrisan_at IS NULL) zivi FROM zadaci z JOIN korisnici k ON k.id=z.autor_id GROUP BY k.uloga, k.aktivan"
+q "SELECT k.uloga, k.aktivan, COUNT(*) biljeznice, SUM(b.javna) javne FROM biljeznice b JOIN korisnici k ON k.id=b.autor_id GROUP BY k.uloga, k.aktivan"
+q "SELECT COUNT(*) FROM zadaci WHERE autor_id NOT IN (SELECT id FROM korisnici)"      # i isto za biljeznice
+q "SELECT COUNT(DISTINCT bz.biljeznica_id), COUNT(*) FROM biljeznica_zadaci bz JOIN biljeznice b ON b.id=bz.biljeznica_id JOIN zadaci z ON z.id=bz.zadatak_id WHERE z.autor_id != b.autor_id"
+```
+
+| Mjera | Broj |
+|---|---|
+| `korisnici` `uloga='admin'`, aktivni (superadmini s lijeno stvorenim retkom) | 2 |
+| `korisnici` `uloga='logoped'`, aktivni | 2 |
+| neaktivni (deaktivirani) korisnici | 0 |
+| korisnici s `legacy_uid` | 0 |
+| zadaci ukupno / obrisani / autora | 173 / 98 / 3 |
+| zadaci autora `admin` (živi) | 165 (67) |
+| zadaci aktivnih logopeda (živi) | 8 (8) |
+| zadaci s `legacy_path` (uvezeni) | 0 |
+| zadaci s `izvor_id` | 0 |
+| bilježnice autora `admin` / logopeda (sve javne) | 6 / 2 |
+| zadaci ili bilježnice bez retka autora | 0 / 0 |
+| bilježnice s tuđim zadatkom (stavke) | 0 (0) od 8 bilježnica, 21 stavke |
+
+Zaključci (odluke 100–102): svaki superadmin koji je išta spremio već ima redak `korisnici` (`uloga='admin'`);
+neaktivnih autora i uvezenih (`legacy_path`) zadataka nema; bilježnica s tuđim zadatkom nema, pa backfill „sadržaj u
+osobnu org autora” ne razdvaja nijednu bilježnicu od njenih zadataka.
+
+### Migracija na stagingu i provjere
+
+Time Travel bookmark prije: `00000034-00000000-00005138-6786e95e3cd02f2d312dedba9aafdfd2`.
+`npx wrangler d1 migrations apply logomedo-staging --remote --env staging` → `0052_organizacije.sql ✅` (24 naredbe).
+Provjerni upiti (isti kao `PROVJERE` u `src/lib/org/migracija-0052.test.ts`):
+
+| Provjera | Staging |
+|---|---|
+| zadaci bez `org_id` | 0 |
+| bilježnice bez `org_id` | 0 |
+| korisnik bez osobne organizacije | 0 |
+| osobna organizacija bez Admina (vlasnika) | 0 |
+| `org_id` različit od osobne org autora | 0 |
+| organizacije / članstva / korisnici s javnim profilom | 4 / 4 / 0 |
+
+Napomena: kod koji stvara osobnu organizaciju novom korisniku (`src/lib/org/osobna.ts`) nije deployan na staging
+(S1 ne mijenja ponašanje). Ako do S2 deploya na stagingu netko iskoristi pozivnicu, „korisnik bez osobne
+organizacije” postane > 0; S2 prije deploya pokrene `osigurajOsobnuOrg` za takve ili ponovi backfill upit iz 0052
+(idempotentan oblik u `naredbeOsobneOrg`).
