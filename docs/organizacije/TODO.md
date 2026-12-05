@@ -23,8 +23,8 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
       (`0052`, staging 5. 12., provjere 0)
 - [x] `src/lib/org/pristup.ts` (`ulogaUOrg`, `smijeVidjeti`, `smijePisati`, filtar za SQL) + tablica testova → S1
 - [x] Osobna organizacija nastaje i za novog korisnika (pozivnica, kupon) → S1
-- [ ] Sva mjesta iz popisa prelaze na `pristup.ts`; novi zadatak/bilježnica dobiva `org_id` → S2
-- [ ] Test „nepromijenjeno ponašanje” po ruti, `/api/v1` isto → S2
+- [x] Sva mjesta iz popisa prelaze na `pristup.ts`; novi zadatak/bilježnica dobiva `org_id` → S2
+- [x] Test „nepromijenjeno ponašanje” po ruti, `/api/v1` isto → S2 (`src/lib/org/s2-rute.test.ts`, staging `513de5e0`)
 
 ## F1: profil i zbirke
 

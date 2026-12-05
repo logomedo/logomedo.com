@@ -125,3 +125,57 @@ jednim batchom od dva upita (`ucitajGledatelja`, odluka 13).
 **108. Staging:** migracija 0052 primijenjena 5. 12. (bookmark prije u research dokumentu), provjere 0. Kod nije
 deployan (S1 ne mijenja ponašanje); do S2 deploya pozivnica na stagingu ne stvara osobnu organizaciju, pa S2 prije
 deploya ponovi provjeru „korisnik bez osobne organizacije”.
+
+## S2 (5. 12. 2026.)
+
+**200. Knjižnice primaju gledatelja, ne filtar.** `zadaci/baza.ts`, `biljeznice.ts` i `aktivnost.vrati` primaju
+`Gledatelj` i same biraju `filtarCitanja` (popis, otvaranje, birač zadataka) ili `filtarPisanja` (spremanje,
+brisanje, vraćanje, koš). Ruta tako ne može pomiješati filtar čitanja i pisanja. `AutorFiltar`/`autorFiltar` su
+uklonjeni (`vlasnistvo.ts` drži samo `aktivnostFiltar` i `pregledFiltar`); test #46 drži da ih nema u kodu.
+Gledatelja ruta učitava jednim pozivom `ucitajGledatelja(Astro.locals.admin!)`.
+
+**201. Upis samo uz pravo pisanja.** `stvori` i upis bilježnice (`novaBiljeznica`, i za božićnu) rade
+`INSERT … SELECT … WHERE EXISTS (članstvo write/admin autora u neobrisanoj org)` i bacaju ako redak ne nastane:
+zadatak bez `org_id` ili u tuđoj organizaciji ne može nastati ni kad S8 doda izbor organizacije.
+
+**202. Organizacija novog sadržaja** je zasad uvijek osobna (`autorIOrg(email)`); ako je nema (pozivnica
+iskorištena prije S2 deploya, odluka 108), nastaje tu, idempotentno.
+
+**203. `spremi(id, x, null)` u `POST /admin/api/zadatak` je nestao.** Stil i okvir novog zadatka upisuje isti
+`spremi` s gledateljem učitanim nakon `autorIOrg` (kad osobna org sigurno postoji). Nema više iznimke bez filtra.
+
+**204. 403 kad vidi, a ne smije pisati.** `POST /admin/api/zadatak/<id>` (spremi, obriši), POST na
+`/admin/biljeznice/<id>` (spremi, obriši, generiraj, zvukovi) i „Generiraj zvukove” zadatka: izvan organizacija
+404 (kao prije), Read član 403. Za postojeće korisnike nevidljivo (Read nastaje tek u S6).
+
+**205. Koš zadataka = Write/Admin** (`obrisani` i `vrati` kroz `filtarPisanja`, odluka 106).
+
+**206. Zauzeta poveznica** (`provjeriPolja`) pokazuje naslov druge bilježnice samo ako je gledatelj smije vidjeti;
+inače samo „Poveznica /b/x je već zauzeta.” Slug ostaje globalan.
+
+**207. Poništi/Vrati bilježnice** (`aktivnost.vrati`): uz postojeći uvjet po e-mailu (`tko`, ostaje) gledatelj mora
+smjeti pisati u svaku bilježnicu grupe koja još postoji (403 inače); zadaci iz snimka ulaze po istom uvjetu kao
+`biljeznice.spremi`: iz organizacije u kojoj smije čitati ili su sada u bilježnici. `obrisan_at` se ne gleda, kao ni
+u `spremi` (potvrditi). Popis dnevnika i dalje po e-mailu; „član vidi tuđe izmjene bilježnica svoje org” je za S6.
+
+**208. `/api/v1`** ide kroz `gledateljAplikacije(sesija)`: app uloga `admin` = superadmin (sve, kao prije), druga
+uloga nema članstva pa ne vidi ništa dok aplikacija ne dobije logopede. `org_id` se reže iz odgovora (ugovor isti,
+test s dva logopeda). `biljeznice/<slug>` provjerava `smijeVidjetiBiljeznicu` (superadmin i dalje vidi nejavne).
+
+**209. INNER JOIN na `korisnici`** u `SQL_ZADATAK` i popisu bilježnica ostaje: retci `korisnici` se ne brišu
+(deaktivacija), na stagingu 0 sadržaja bez autora (potvrditi; ako se uvede brisanje korisnika, prijeći na LEFT JOIN).
+
+**210. Test po ruti** je `src/lib/org/s2-rute.test.ts`: API rute (`/admin/api/zadatak*`, `/admin/api/aktivnost/<id>`,
+`/api/v1/admin/*`) zovu se kao handleri sa sesijom; `.astro` rute (#21–#25) kroz iste pozive knjižnice plus
+statička provjera da učitavaju gledatelja i ne grade svoje pravilo. Read član je u testu upisan ručno u `clanstva`.
+
+**211. Rebase na `origin/main`:** `main` je dobio `0051_api_kljucevi.sql`; konflikt samo u `d1.test.ts` (zadnja
+migracija `0052`). Napomena iz odluke 100 (`api_kljucevi.opseg_id` TEXT naspram `organizacije.id` INTEGER) i dalje
+otvorena, za S8 (potvrditi).
+
+**212. Staging (5. 12.):** `PROVJERE` prije deploya sve 0; deploy verzija `513de5e0` (pregazila `1efb500c`, promjenu
+secreta nad kodom od 26. 11.; `main` je nadskup). Ručno (curl s dvije testne sesije iz `scripts/staging-sesija.sh` i
+Brave): logoped 8 zadataka / 2 bilježnice, tuđi zadatak i bilježnica 404, superadmin 75 / 8 s autorom, urednik,
+Ispis, „Dijete rješava”, bilježnica i `/b/<slug>` (+ ispis) bez razlike. Novi zadatak logopeda nastao u osobnoj org
+i obrisan (u košu na stagingu ostaje testni zadatak „S2 provjera 2”). Testne sesije i uređaji obrisani nakon
+provjere; na stagingu je provedba uređaja i za superadmina, pa curl treba cookie jar (inače 409).

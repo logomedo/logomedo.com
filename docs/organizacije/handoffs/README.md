@@ -27,7 +27,7 @@ Handoff se mijenja samo prema naprijed.
 | --- | --- | --- | --- | --- | --- |
 | S0 | Plan | gotovo | 326f1dc | 487 | plan, koda nema; odluke 1–19 |
 | S1 | Popis mjesta, migracija + backfill, `pristup.ts` | gotovo | 032760d | 543 | 0052 na stagingu, provjere 0; 54 mjesta za S2; kod nije deployan; odluke 100–108 |
-| S2 | Zadaci i bilježnice kroz organizaciju | | | | najrizičnije |
+| S2 | Zadaci i bilježnice kroz organizaciju | gotovo | b27e921 | 560 | autorFiltar uklonjen, test po ruti; staging `513de5e0`, ručna provjera bez razlike; odluke 200–212 |
 | S3 | Handle i javni profil | | | | |
 | S4 | Zbirke, čitanje tuđeg | | | | vrata nakon |
 | S5 | Prijateljstva | | | | |

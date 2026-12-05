@@ -84,4 +84,5 @@ može biti `null`) i stari uvezeni zadaci (`legacy_path`) imaju autora koji nije
 ## Gdje smo
 
 S0: plan, koda nema. S1 (5. 12.): migracija `0052` (+ backfill) na stagingu, `src/lib/org/` (pristup, handle, osobna
-organizacija), popis 54 mjesta u `research/2026-12-05-mjesta-vlasnistva.md`. Sljedeće: S2.
+organizacija), popis 54 mjesta u `research/2026-12-05-mjesta-vlasnistva.md`. S2 (5. 12.): zadaci i bilježnice
+kroz organizaciju (`pristup.ts` na svim mjestima, `autorFiltar` uklonjen), test po ruti, staging deploy. Sljedeće: S3.
