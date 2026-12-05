@@ -92,4 +92,6 @@ javan profil (odluka 403); staging. S5 (5. 12.): prijateljstva (`/admin/prijatel
 „prijatelji” osobne organizacije = prijatelji vlasnika (odluka 503); staging. S6 (5. 12.): zahtjevi za pristup i članovi
 (`/admin/o/<handle>/clanovi`, uloge Čita / Uređuje / Admin, zadnji Admin, broj u traci), filtar organizacije na Zadacima;
 staging. S7 (5. 12.): „Kopiraj u svoje” (zadatak, bilježnica, zbirka; `kopije.ts`, `/admin/api/kopiraj`), „Kopirano od”
-i broj kopija, migracija 0053; staging. Sljedeće: S8.
+i broj kopija, migracija 0053; staging. S8 (5. 12.): dodatne organizacije (`/admin/organizacije`, nova, najviše 3, „Radi u
+ovoj”), postavke s javnim profilom i brisanjem prazne (`/admin/o/<handle>/postavke`), trenutna organizacija za novi zadatak,
+bilježnicu, zbirku i kopiju, migracija 0054; staging. Sljedeće: S9.

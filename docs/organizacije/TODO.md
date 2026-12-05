@@ -40,13 +40,14 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 - [x] Vidljivost „prijatelji” → S5 (osobna: prijatelji vlasnika; dodatna: prijatelji Admina, odluka 503; e2e zelen)
 - [x] Zahtjev za pristup organizaciji, Admin odobrava s ulogom, članovi, promjena uloge, uklanjanje, zadnji Admin → S6 (`clanovi.ts`, `/admin/o/<handle>/clanovi`, staging `04c7e993`)
 - [x] Write član uređuje zadatke, bilježnice i zbirke organizacije → S6 (e2e zelen; filtar organizacije na Zadacima, organizacija nove zbirke)
-- [ ] Novi zadatak i bilježnica u izabranoj organizaciji (sada osobna, odluka 607) → S8
+- [x] Novi zadatak i bilježnica u izabranoj organizaciji → S8 (trenutna organizacija, kolačić, „Spremi u”, odluka 804)
 - [ ] (moguće) Admin vidi izmjene bilježnica organizacije u Aktivnosti, s imenom (odluka 609 b) → S9
 
 ## F3: fork i organizacije
 
 - [x] Fork zadatka i zbirke, „kopirano od”, broj kopija → S7 (`kopije.ts`, „Kopiraj u svoje”, migracija 0053, staging `029368b0`)
-- [ ] Nova organizacija (naziv, handle), popis mojih organizacija → S8
+- [x] Nova organizacija (naziv, handle), popis mojih organizacija → S8 (`/admin/organizacije`, najviše 3, migracija 0054, staging `af162335`)
+- [x] Postavke i javni profil dodatne organizacije, meko brisanje prazne → S8 (`/admin/o/<handle>/postavke`, odluke 802, 803)
 
 ## F4: revizija i produkcija
 

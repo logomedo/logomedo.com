@@ -418,3 +418,56 @@ izvor „1 kopija”; B mijenja kopiju zadatka (200), izvor nepromijenjen; zadat
 Snimke 390 px (playwright-core): zbirka i kopija bez vodoravnog pomicanja; urednik zadatka 448 px od postojećeg
 uređivača kola slova, ne od S7. Poslije: kopije, testne zbirke i članstvo obrisani, handle A `k3`, `javni_profil` 0,
 `limit_uredaja` NULL, testne sesije i uređaji (≥ 15:56 UTC) obrisani.
+
+## S8 (5. 12. 2026.)
+
+**800. Dodatne organizacije su `src/lib/org/organizacije.ts`**, stranice `/admin/organizacije` (popis mojih s ulogom,
+brojem članova i otvorenih zahtjeva za Admina; „Nova organizacija”; „Radi u ovoj”) i `/admin/o/<handle>/postavke`;
+stavka „Organizacije” u traci (dno, ispod „Moj profil”). Nova: naziv 2–80 znakova, ime u adresi (handle, isti prostor
+imena i pravila kao korisnik, odluka 10; prazno = iz naziva, npr. `vrtic-sunce`), opis do 280; stvaratelj je Admin
+(organizacija i članstvo u jednom batchu, utrka na handle = „zauzeto”). Superadmin bez retka `korisnici` dobiva ga pri
+stvaranju (kao nova zbirka). Migracija `0054_dodatne_organizacije.sql`: `organizacije.autor_id`, `organizacije.javni`.
+
+**801. Najviše 3 dodatne organizacije po korisniku** (`DODATNIH_MAX`), brojeći neobrisane koje je on stvorio
+(`autor_id`); organizacija u kojoj je postao Admin kroz zahtjev se ne broji; superadmin bez ograničenja (potvrditi).
+Revizija: prvi korisnik kojem 3 nije dosta.
+
+**802. Javni profil dodatne organizacije** (pitanje orkestratoru, odgovor a, auto, potvrditi): opt-in
+`organizacije.javni` koji uključuje Admin u postavkama organizacije, zadano isključeno. Uključen: profil vide svi
+prijavljeni, organizacija se nalazi u traženju (`/admin/o?q=`, po nazivu ili imenu u adresi), „javno” zbirke se vide
+(odluka 403) i stranac može zatražiti pristup (S6). Zamjenjuje odluku 302. Isti izraz `profilJavanSql` za obje vrste.
+Poziv člana od Admina (bez zahtjeva) nije napravljen; revizija: prva organizacija koja ne želi javan profil, a treba
+članove.
+
+**803. Brisanje: meko, samo Admin (i superadmin), samo prazna organizacija, uz upis imena u adresi.** Prazna = bez
+neobrisanih zadataka, bilježnica i zbirki (uvjet je i u samom UPDATE-u, protiv utrke s novim zadatkom). Sadržaj se
+prije brisanja briše ili kopira u svoje; tako se ništa ne skriva članovima bez njihova znanja. Ime u adresi ostaje
+zauzeto (nitko ne preuzme staru adresu). Obrisana organizacija nestaje iz članstava (`ucitajGledatelja`), profila,
+izbora i traženja; vratiti je može samo ručno superadmin u bazi (potvrditi). Osobna se ne briše (odluka 4): njene
+postavke su u Postavkama korisnika, `/admin/o/<osobna>/postavke` je 404.
+
+**804. Trenutna organizacija je kolačić `lm_org`** (id, `path=/admin`, godinu dana, httpOnly). Vrijedi samo ako u njoj
+uređujem (`trenutnaOrganizacija` nad `ciljeviKopije`), inače osobna; tuđi ili zastarjeli id (obrisana org, oduzeta
+uloga) se tiho zanemari. Zadana je u izboru organizacije za novu zbirku, bilježnicu, nacrt zadatka („Spremi u”) i
+„Kopiraj u svoje” (komponenta `IzborOrganizacije.astro`, izbor samo kad ih je više). Novi zadatak: `org` u JSON-u →
+kolačić → osobna (`orgZaNovo`); izabrana bez prava 404 (nije član) ili 403 (Read). Izbor pri stvaranju i kopiji
+postaje trenutna; „Radi u ovoj” na `/admin/organizacije` ga mijenja izravno. Nova organizacija odmah postaje trenutna.
+Zamjenjuje dio odluke 607 („novi zadatak i bilježnica u osobnoj”).
+
+**805. „Moj profil” i broj zahtjeva ostaju kao u S6 (odluka 606)**; uz to `/admin/organizacije` pokazuje broj otvorenih
+zahtjeva po organizaciji s poveznicom na članove. Stranica dodatne organizacije: Admin vidi „Postavke” (umjesto „Uredi
+profil”) i obavijest kad je profil skriven; nakon stvaranja poruka „sad je tvoja trenutna”.
+
+**806. Staging (5. 12.):** migracija 0054 (bookmark prije: `0000003c-00000000-00005138-ee1d8209cefc6781a40bbb142ceaa219`),
+deploy `af162335` (pregazio `029368b0`, S7). e2e curlom (A sa sadržajem, B bez; skripta u scratchpadu, 64 provjere,
+sve OK): A nova org 303, Admin i `autor_id`, rezervirano ime 400 s porukom, popis i „Trenutna” → A zbirka u org (zadana
+u izboru), nacrt zadatka bez `org` ide u trenutnu → B profil, zahtjev i postavke 404 dok je skrivena → A uključi Javni
+profil → B je nađe u traženju, profil 200 sa „Zatraži pristup”, bez e-maila A; privatna zbirka, zadatak i novi zadatak
+u org 404 → B zatraži, A vidi „1 zahtjev” na `/admin/organizacije`, odobri Uređuje → B privatna zbirka 200, sprema A-ov
+zadatak (autor i org nepromijenjeni), novi zadatak i bilježnica (iz trenutne) u org s autorom B, postavke i brisanje
+403, „Radi u ovoj” 303, org zadana i u „Kopiraj u svoje” → A brisanje neprazne 400 (poruka), kriva potvrda 400,
+nakon brisanja sadržaja 303 → profil, zadatak 404 za oba, nema je u popisu; B novi zadatak s kolačićem obrisane ide u
+osobnu; bez prijave 302. Snimke 390 px (playwright-core): `/admin/organizacije`, profil, postavke, `/admin/zbirke` bez
+vodoravnog pomicanja. Poslije: testne organizacije (5, 6) i sav njihov sadržaj, članstva, zahtjev, zapis aktivnosti o
+obrisanoj testnoj bilježnici, `limit_uredaja` NULL, testne sesije i uređaji (≥ 16:09 UTC) obrisani; provjera 0
+dodatnih organizacija, 0 zahtjeva, 0 zadataka bez organizacije.
