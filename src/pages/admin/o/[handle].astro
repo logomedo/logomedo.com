@@ -1,0 +1,67 @@
+---
+// Profil organizacije (docs/organizacije/, S3, odluke 9 i 11): ime, opis, zbirke koje gledatelj smije vidjeti.
+// Bez „Javnog profila” 404 svima osim članovima, prijateljima i superadminu (pristup.ts, smijeVidjetiProfil).
+// E-mail se ne prikazuje. Admin je cijeli iza prijave i `noindex` (AdminOkvir).
+import AdminOkvir from "../../../components/AdminOkvir.astro";
+import Ikona from "../../../components/Ikona.astro";
+import { ucitajGledatelja } from "../../../lib/org/baza";
+import { ucitajProfil } from "../../../lib/org/profil";
+import { jePrivremeniHandle } from "../../../lib/org/handle";
+
+const g = await ucitajGledatelja(Astro.locals.admin!);
+const p = await ucitajProfil(Astro.params.handle ?? "", g);
+if (!p) return new Response("Nema tog profila", { status: 404 });
+const privremeni = jePrivremeniHandle(p.handle);
+const VIDLJIVOST = { privatno: "Privatno", prijatelji: "Prijatelji", javno: "Javno" } as const;
+// Mjesta za S5 (prijateljstvo) i S6 (zahtjev za pristup); dok ne postoje, ostaju skrivena.
+const PRIJATELJSTVO = false;
+const PRISTUP = false;
+---
+<AdminOkvir naslov={p.ime} aktivno="profil">
+  <div class="naslov">
+    <div>
+      <h1>{p.ime}</h1>
+      <p class="podnaslov mono">{privremeni ? "bez imena profila" : `@${p.handle}`}</p>
+    </div>
+    <div class="radnje">
+      {!p.moj && PRIJATELJSTVO && <button class="gumb tihi" type="button" disabled>Dodaj prijatelja</button>}
+      {!p.moj && PRISTUP && <button class="gumb tihi" type="button" disabled>Zatraži pristup</button>}
+      {p.moj && <a class="gumb tihi" href="/admin/postavke#javni-profil"><Ikona ime="postavke" /> Uredi profil</a>}
+      <a class="gumb tihi" href="/admin/o"><Ikona ime="trazi" /> Traži logopede</a>
+    </div>
+  </div>
+
+  {p.moj && !p.javni && p.osobna && (
+    <div class="obavijest" id="skriven">Profil je skriven: vidiš ga samo ti{privremeni ? "" : " (i članovi tvoje organizacije)"}.
+      Drugi logopedi ga nađu tek kad u <a href="/admin/postavke#javni-profil">Postavkama</a>{privremeni ? " izabereš ime profila i" : ""} uključiš „Javni profil”.</div>
+  )}
+
+  {p.opis && <p class="ploha opis-profila">{p.opis}</p>}
+
+  <section class="ploha zbirke" id="zbirke">
+    <h2>Zbirke <span class="broj">{p.zbirke.length}</span></h2>
+    {p.zbirke.length ? (
+      <ul>
+        {p.zbirke.map((z) => (
+          <li>
+            <b>{z.naziv}</b> <span class="oznaka">{VIDLJIVOST[z.vidljivost]}</span>
+            {z.opis && <span class="opis">{z.opis}</span>}
+          </li>
+        ))}
+      </ul>
+    ) : <p class="opis">{p.moj ? "Još nemaš zbirki." : "Još nema zbirki koje možeš vidjeti."}</p>}
+  </section>
+</AdminOkvir>
+
+<style>
+  .radnje { display: flex; gap: 8px; flex-wrap: wrap; }
+  .opis-profila { margin: 20px 0 0; padding: 16px 20px; max-width: 640px; white-space: pre-line; line-height: 1.5; }
+  .zbirke { margin-top: 20px; max-width: 640px; padding: 20px; }
+  .zbirke h2 { margin: 0 0 8px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .zbirke .broj { color: var(--blijedo); font-weight: 400; }
+  .zbirke ul { list-style: none; margin: 0; padding: 0; }
+  .zbirke li { padding: 10px 0; }
+  .zbirke li + li { border-top: 1px solid var(--rub); }
+  .opis { display: block; margin-top: 4px; color: var(--blijedo); font-size: .88rem; line-height: 1.45; }
+  .obavijest { margin-top: 16px; max-width: 640px; }
+</style>

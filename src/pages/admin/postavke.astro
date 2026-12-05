@@ -10,14 +10,21 @@ import { kad } from "../../lib/katalog";
 import { limitZa, mojiUredaji, odjaviUredaj, provedba } from "../../lib/admin/uredaji";
 import { opisPogodnosti, vazeca } from "../../lib/admin/pogodnosti";
 import { cjenikVidljiv } from "../../lib/cjenik";
+import { autorIOrg } from "../../lib/zadaci/baza";
+import { HANDLE_MAX } from "../../lib/org/handle";
+import { OPIS_MAX, mojProfil, spremiJavniProfil } from "../../lib/org/profil";
 
 const s = Astro.locals.admin!;
 const email = s.email;
 const superadmin = s.uloga === "superadmin";
 const ok = Astro.url.searchParams.get("ok");
-let spremljeno: "mod" | "profil" | "uredaj" | "kljuc" | null = ok === "profil" ? "profil" : ok === "kljuc" ? "kljuc" : null;
+let spremljeno: "mod" | "profil" | "uredaj" | "kljuc" | "javni" | null =
+  ok === "profil" ? "profil" : ok === "kljuc" ? "kljuc" : ok === "javni" ? "javni" : null;
 let greska: string | null = null;
 let unos: { ime: string; email: string } | null = null;
+// Javni profil (docs/organizacije/, S3): handle osobne organizacije, opt-in i kratki opis.
+let greskaJavni: string | null = null;
+let unosJavni: { handle: string; javni: boolean; opis: string } | null = null;
 if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   if (f.get("akcija") === "obrisi_kljuc") {
@@ -26,6 +33,15 @@ if (Astro.request.method === "POST") {
   } else if (f.get("akcija") === "odjavi_uredaj") {
     await odjaviUredaj(email, Number(f.get("id")), null, Astro.request);
     spremljeno = "uredaj";
+  } else if (f.get("akcija") === "javni_profil") {
+    // Superadmin bez retka `korisnici` ga (i osobnu organizaciju) dobiva ovdje (odluka 102).
+    const { autorId, orgId } = await autorIOrg(email);
+    const x = { handle: f.get("handle"), javni: f.get("javni"), opis: f.get("opis") };
+    const r = await spremiJavniProfil({ korisnikId: autorId, orgId }, x);
+    if (r.ok) return Astro.redirect("/admin/postavke?ok=javni#javni-profil", 303);
+    greskaJavni = r.greska;
+    unosJavni = { handle: String(x.handle ?? ""), javni: x.javni === "1", opis: String(x.opis ?? "") };
+    Astro.response.status = 400;
   } else if (f.get("akcija") === "profil") {
     const r = await spremiProfil(s, { ime: f.get("ime"), email: superadmin ? null : f.get("email") });
     // Nova stranica nakon spremanja: zaglavlje i sesija već čitaju novi e-mail.
@@ -41,6 +57,8 @@ if (Astro.request.method === "POST") {
   }
 }
 const mod = await logopedskiMod(email);
+const mp = s.korisnikId != null ? await mojProfil(s.korisnikId) : null;
+const jp = unosJavni ?? { handle: mp?.izabran ? mp.handle : "", javni: mp?.javni ?? false, opis: mp?.opis ?? "" };
 const p = unos ?? await profil(email);
 const uredaji = await mojiUredaji(email, Astro.request);
 // Pogodnost nakon bete (docs/pogodnosti.md): korisnik vidi samo opis, ne napomenu superadmina.
@@ -84,6 +102,37 @@ const mjesto = (u: { grad: string | null; mreza: string | null }) => [u.grad, u.
     <div class="dno">
       {greska && <span class="greska" role="alert">{greska}</span>}
       {spremljeno === "profil" && <span class="spremljeno" role="status">Spremljeno.</span>}
+      <button class="gumb glavni mali" type="submit">Spremi</button>
+    </div>
+  </form>
+
+  <form method="post" class="ploha postavke" id="javni-profil">
+    <input type="hidden" name="akcija" value="javni_profil" />
+    <h2>Javni profil</h2>
+    <p class="opis">Profil vide samo prijavljeni logopedi, i to tek kad ga uključiš. Na njemu su ime, ime profila, opis i zbirke koje
+      podijeliš. E-mail se nikad ne prikazuje.</p>
+    <div>
+      <label for="jp-handle">Ime profila</label>
+      <div class="handle"><span class="mono blijedo">/admin/o/</span><input id="jp-handle" type="text" name="handle" value={jp.handle}
+        maxlength={HANDLE_MAX} class="mono" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="npr. ana-k" /></div>
+      <span class="opis" id="jp-handle-stanje" aria-live="polite">Mala slova, brojke i crtica, 3 do 30 znakova.</span>
+    </div>
+    <div>
+      <label for="jp-opis">Kratki opis</label>
+      <textarea id="jp-opis" name="opis" rows="3" maxlength={OPIS_MAX} placeholder="npr. Logopedinja u Zagrebu, radim s predškolcima.">{jp.opis}</textarea>
+    </div>
+    <label class="prekidac">
+      <input type="checkbox" name="javni" value="1" checked={jp.javni} />
+      <span class="klizac" aria-hidden="true"></span>
+      <span>
+        <b>Javni profil</b>
+        <span class="opis">Drugi logopedi te mogu naći po imenu i otvoriti profil. Isključeno: profil vidiš samo ti.</span>
+      </span>
+    </label>
+    <div class="dno">
+      {mp?.izabran && <a class="poveznica" href={`/admin/o/${mp.handle}`}>Otvori profil</a>}
+      {greskaJavni && <span class="greska" role="alert">{greskaJavni}</span>}
+      {spremljeno === "javni" && <span class="spremljeno" role="status">Spremljeno.</span>}
       <button class="gumb glavni mali" type="submit">Spremi</button>
     </div>
   </form>
@@ -174,7 +223,34 @@ const mjesto = (u: { grad: string | null; mreza: string | null }) => [u.grad, u.
     {spremljeno === "uredaj" && <div class="dno"><span class="spremljeno" role="status">Uređaj odjavljen.</span></div>}
   </section>
 </AdminOkvir>
-<script>import "../../lib/admin/klijent";</script>
+<script>
+  import "../../lib/admin/klijent";
+  // Provjera imena profila uživo (zauzetost i oblik); o upisu svejedno odlučuje spremanje.
+  const ulaz = document.querySelector<HTMLInputElement>("#jp-handle");
+  const stanje = document.querySelector<HTMLElement>("#jp-handle-stanje");
+  if (ulaz && stanje) {
+    const pocetno = ulaz.value;
+    const savjet = stanje.textContent;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    let zadnji = 0;
+    ulaz.addEventListener("input", () => {
+      clearTimeout(t);
+      const h = ulaz.value.trim();
+      stanje.classList.remove("greska", "spremljeno");
+      if (!h || h === pocetno) { stanje.textContent = savjet; return; }
+      t = setTimeout(async () => {
+        const broj = ++zadnji;
+        try {
+          const r = await fetch(`/admin/api/handle?h=${encodeURIComponent(h)}`);
+          const x = await r.json() as { handle: string; greska: string | null };
+          if (broj !== zadnji) return;
+          stanje.textContent = x.greska ?? `Slobodno: /admin/o/${x.handle}`;
+          stanje.classList.add(x.greska ? "greska" : "spremljeno");
+        } catch { /* bez mreže: provjera pri spremanju */ }
+      }, 300);
+    });
+  }
+</script>
 
 <style>
   .dodaj-kljuc { display: flex; gap: 10px; margin: 0; }
@@ -189,6 +265,10 @@ const mjesto = (u: { grad: string | null; mreza: string | null }) => [u.grad, u.
   @media (max-width: 640px) { .polja { grid-template-columns: 1fr; } }
   .polja input[readonly] { background: var(--povrsina-2); color: var(--blijedo); cursor: not-allowed; }
   .postavke > .opis { margin: -4px 0 0; }
+  .handle { display: flex; align-items: center; gap: 6px; }
+  .handle input { flex: 1; min-width: 0; }
+  .postavke textarea { width: 100%; resize: vertical; }
+  .poveznica { margin-right: auto; font-size: .88rem; }
   .greska { color: var(--greska); font-weight: 600; font-size: .88rem; margin-right: auto; }
   .postavke { margin-top: 24px; max-width: 640px; padding: 20px; display: flex; flex-direction: column; gap: 16px; }
   .prekidac { display: flex; gap: 14px; align-items: flex-start; cursor: pointer; margin: 0; }

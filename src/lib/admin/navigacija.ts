@@ -50,6 +50,8 @@ export const TRAKE = {
     ],
     dno: [
       { kod: "uprava", href: "/admin/uprava", tekst: "Uprava", ikona: "uprava", brojac: "uprava" },
+      // Profil (docs/organizacije/, S3): /admin/o/ja preusmjerava na /admin/o/<handle>.
+      { kod: "profil", href: "/admin/o/ja", tekst: "Moj profil", ikona: "profil" },
       postavke,
     ],
   },

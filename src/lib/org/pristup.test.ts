@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   filtarCitanja, filtarPisanja, imaUlogu, jePrijatelj, napraviGledatelja, smijePisati, smijeUpravljati,
-  smijeVidjetiSadrzaj, smijeVidjetiZbirku, ulogaUOrg, uvjetOrg, type Gledatelj, type Vidljivost,
+  smijeVidjetiProfil, smijeVidjetiSadrzaj, smijeVidjetiZbirku, ulogaUOrg, uvjetOrg, type Gledatelj, type Vidljivost,
 } from "./pristup.ts";
 import { normalizirajHandle, provjeriHandle, jePrivremeniHandle, REZERVIRANO } from "./handle.ts";
 
@@ -126,4 +126,18 @@ test("handle: oblik, duljina, rezervirana imena, privremeni k<id>", () => {
   assert.equal(jePrivremeniHandle("kata"), false);
   assert.equal(normalizirajHandle("  Ana Čakić_Đurđa "), "ana-cakic-durda");
   for (const h of REZERVIRANO) assert.ok(/^[a-z0-9-]+$/.test(h), `rezervirano je u obliku handlea: ${h}`);
+});
+
+// ---- Profil (S3, odluke 9 i 300+): opt-in ----
+
+test("profil: bez opt-ina vide ga samo članovi, prijatelji i superadmin; s opt-inom i handleom svi prijavljeni", () => {
+  const p = (javni: boolean, izabran_handle = true, vlasnik_aktivan = true) => ({ org_id: ORG, javni, izabran_handle, vlasnik_aktivan });
+  for (const [ime, g] of Object.entries(tko)) {
+    const blizak = ime !== "stranac";
+    assert.equal(smijeVidjetiProfil(g, p(false)), blizak, `skriven: ${ime}`);
+    assert.equal(smijeVidjetiProfil(g, p(true)), true, `javan: ${ime}`);
+    assert.equal(smijeVidjetiProfil(g, p(true, false)), blizak, `javan bez handlea: ${ime}`);
+    assert.equal(smijeVidjetiProfil(g, p(true, true, false)), blizak, `deaktiviran vlasnik: ${ime}`);
+    assert.equal(smijeVidjetiProfil(g, { ...p(true), org_obrisan_at: "2026-12-01" }), ime === "superadmin", `obrisana: ${ime}`);
+  }
 });

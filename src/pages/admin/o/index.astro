@@ -1,0 +1,54 @@
+---
+// Traženje logopeda (docs/organizacije/, S3): po imenu ili imenu profila, samo javni profili, najviše 20.
+import AdminOkvir from "../../../components/AdminOkvir.astro";
+import Ikona from "../../../components/Ikona.astro";
+import { TRAZI_MAX, TRAZI_MIN, traziLogopede } from "../../../lib/org/profil";
+
+const q = (Astro.url.searchParams.get("q") ?? "").slice(0, 80);
+const kratko = q.trim() !== "" && [...q.trim().replace(/^@/, "")].length < TRAZI_MIN;
+const rezultati = q.trim() ? await traziLogopede(q) : [];
+---
+<AdminOkvir naslov="Logopedi" aktivno="profil">
+  <div class="naslov">
+    <div>
+      <h1>Logopedi</h1>
+      <p class="podnaslov">Logopedi s javnim profilom. Svoj profil uključuješ u <a href="/admin/postavke#javni-profil">Postavkama</a>.</p>
+    </div>
+    <a class="gumb tihi" href="/admin/o/ja"><Ikona ime="profil" /> Moj profil</a>
+  </div>
+
+  <form class="ploha trazi" method="get" role="search">
+    <label for="trazi-q">Ime ili ime profila</label>
+    <div class="red">
+      <input id="trazi-q" type="search" name="q" value={q} maxlength="80" autocomplete="off" placeholder="npr. Ana ili ana-k" autofocus />
+      <button class="gumb glavni" type="submit"><Ikona ime="trazi" /> Traži</button>
+    </div>
+  </form>
+
+  {kratko && <p class="opis">Upiši barem {TRAZI_MIN} znaka.</p>}
+  {q.trim() && !kratko && (
+    rezultati.length ? (
+      <ul class="ploha rezultati">
+        {rezultati.map((l) => (
+          <li>
+            <a href={`/admin/o/${l.handle}`}><b>{l.ime}</b> <span class="mono blijedo">@{l.handle}</span></a>
+            {l.opis && <span class="opis">{l.opis}</span>}
+          </li>
+        ))}
+      </ul>
+    ) : <p class="opis" id="nema">Nema logopeda s javnim profilom za „{q.trim()}”.</p>
+  )}
+  {rezultati.length === TRAZI_MAX && <p class="opis">Prikazano prvih {TRAZI_MAX}; upiši više slova za uži izbor.</p>}
+</AdminOkvir>
+
+<style>
+  .trazi { margin-top: 20px; max-width: 640px; padding: 20px; }
+  .trazi .red { display: flex; gap: 10px; }
+  .trazi input { flex: 1; min-width: 0; }
+  .rezultati { list-style: none; margin: 16px 0 0; padding: 4px 20px; max-width: 640px; }
+  .rezultati li { padding: 12px 0; }
+  .rezultati li + li { border-top: 1px solid var(--rub); }
+  .rezultati a { text-decoration: none; color: inherit; }
+  .rezultati a:hover b { text-decoration: underline; }
+  .opis { display: block; margin-top: 4px; color: var(--blijedo); font-size: .88rem; line-height: 1.45; max-width: 640px; }
+</style>

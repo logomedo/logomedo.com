@@ -91,6 +91,30 @@ export function smijeVidjetiZbirku(g: Gledatelj, z: ZbirkaPristup): boolean {
   return false;
 }
 
+export interface ProfilPristup {
+  org_id: number;
+  /** Osobna organizacija: `korisnici.javni_profil` vlasnika; dodatne organizacije (S8): zasad 0. */
+  javni: boolean;
+  /** Vlasnik osobne organizacije deaktiviran: profil vide samo članovi i superadmin. */
+  vlasnik_aktivan?: boolean;
+  /** Handle koji je korisnik izabrao (nije privremeni `k<id>`); bez njega profil nije javan. */
+  izabran_handle: boolean;
+  org_obrisan_at?: string | null;
+}
+
+/**
+ * Profil (stranica organizacije, odluke 9 i 11): opt-in. Drugi prijavljeni ga vide tek kad je vlasnik
+ * uključio „Javni profil” i izabrao handle; inače samo članovi, prijatelji organizacije (odluka 9:
+ * „članovi i prijatelji se vide međusobno”) i superadmin; svima ostalima 404 (odluka 14). Obrisana
+ * organizacija: samo superadmin.
+ */
+export function smijeVidjetiProfil(g: Gledatelj, p: ProfilPristup): boolean {
+  if (g.superadmin) return true;
+  if (p.org_obrisan_at) return false;
+  if (ulogaUOrg(g, p.org_id) || jePrijatelj(g, p.org_id)) return true;
+  return p.javni && p.izabran_handle && p.vlasnik_aktivan !== false;
+}
+
 /**
  * Zadatak ili bilježnica: član organizacije vlasnika, ili stavka barem jedne zbirke koju gledatelj
  * smije vidjeti (samo za čitanje). Izvan zbirke vide ga samo članovi (odluka 15). Obrisan: samo
