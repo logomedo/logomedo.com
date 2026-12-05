@@ -35,7 +35,7 @@ Handoff se mijenja samo prema naprijed.
 | S7 | Fork | gotovo | 0bae304 | 613 | `kopije.ts`, „Kopiraj u svoje” na zadatku, bilježnici, zbirci; jedan batch (skupni INSERT, do 500 zadataka), dvostruki klik u SQL-u (60 s); migracija 0053 (`biljeznice.izvor_id`); staging `029368b0`, e2e N = 5 zelen; odluke 700–706 |
 | S8 | Dodatne organizacije | gotovo | d7d0f5f | 621 | `organizacije.ts`, `/admin/organizacije` (nova, najviše 3, „Radi u ovoj”), `/admin/o/<handle>/postavke` (javni profil opt-in, 802 auto; brisanje samo prazne); trenutna organizacija (kolačić) za zadatak, bilježnicu, zbirku i kopiju; migracija 0054; staging `af162335`, e2e zelen; odluke 800–806 |
 | S9 | Revizija, e2e, dokument | gotovo | 845e97b | 623 | revizija: 1 ZATVORITI (e-mail autora članu tuđe org) zatvoren, 0 otvorenih; e2e A/B/C 64/64 na stagingu `249ccbc6`; `docs/organizacije.md`; uvjet za S10 ispunjen; 609 a (900, auto); odluke 900–903 |
-| S10 | Produkcija | čeka odgovor | 09c3d17 | 623 | migracije 0052–0054 na produkciji, provjere 0; `main` = `09c3d17`, deploy `20915a1a`; ručna provjera: preglednik (Claude in Chrome) nije spojen (pitanje na vrhu `S10.md`); odluke 950–952 |
+| S10 | Produkcija | gotovo | 09c3d17 | 623 | migracije 0052–0054 na produkciji, provjere 0; `main` = `09c3d17`, deploy `20915a1a`; ručna provjera u Braveu bez razlike (zadaci, profil, zbirka, `/b/<slug>`); lanac zatvoren; odluke 950–953 |
 
 ## Zajednička pravila (svaka sesija)
 

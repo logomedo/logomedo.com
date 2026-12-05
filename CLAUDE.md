@@ -50,5 +50,5 @@ Plan od 25. 11. 2026. u `docs/angazman/` (`TODO.md`, `plan.md`, `decisions.md`, 
 ## Lanac: organizacije, profili, zbirke, fork
 
 Plan od 5. 12. 2026. u `docs/organizacije/` (`TODO.md`, `plan.md`, `decisions.md`, `handoffs/`), grana `organizacije`
-u `../logomedo.com-org` (worktree, S1 ga napravi). „Nastavi organizacije” znači prvi red koji nije „gotovo” u
-„Stanje lanca” u `docs/organizacije/handoffs/README.md`; prompt je `SN.md`. Staging; produkcija (S10) iza vrata.
+u `../logomedo.com-org` (worktree, uklonjen u S10). Završeno 5. 12. 2026. (S1–S10, lanac zatvoren, na
+produkciji od deploya `20915a1a`): kako radi u `docs/organizacije.md`.

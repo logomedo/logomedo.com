@@ -518,3 +518,11 @@ bilježnica u organizaciji koja nije osobna organizacija autora (dakle svatko vi
 `20915a1a` (pregazio `81c71c0f` od 14:42, `origin/main` bez naših commita). Bez prijave: `/` 200, `/admin/zadaci`,
 `/admin/zbirke`, `/admin/organizacije`, `/admin/o` 302 na login, nepostojeći `/b/...` 404. Ručna provjera iza
 prijave čeka korisnika (passkey), pitanje na vrhu `S10.md`.
+
+**953. Ručna provjera na produkciji (Brave `ms@ff.hr`, superadmin), bez razlike.** `/admin/zadaci` 121 gotovih
+zadataka po područjima, autori kao prije; `/admin/o/ja` → `/admin/o/k1` (osobna, „bez imena profila”, profil
+skriven, 0 zbirki); `/admin/organizacije` „k1 (osobna)”, Admin, 1 član; `/b/proba-kolo-slova` (0/4) i
+`/b/bozicni-zadaci` (0/49) rade bez prijave. Zbirka: napravljena privatna „Provjera S10” u `k1`, popis za dodavanje
+nudi samo vlastite zadatke (#43, #48, #49) i bilježnicu #6, pa obrisana (meko, ostaje pod „Obrisane”). Sitnica
+(potvrditi): naslov profila bez naziva pokazuje privremeni handle `k1`; korisnik ga mijenja u Postavkama. Lanac
+zatvoren.
