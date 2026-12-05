@@ -79,3 +79,6 @@ Nije napravljeno. Ideja: `korisnici.glas_id` (klon logopeda), a izgovor bilježn
 autor ide njegovim glasom; ključ snimke u `zvukovi` tada mora uključiti glas (danas je samo tekst). Trošak:
 bilježnica ~600 znakova po glasu, Starter ima 40 000/mj, pa za više logopeda treba veći plan. PVC je samo
 za vlastiti glas, pa ga svaki logoped mora napraviti sam (sa svojim snimkama, na našem računu).
+
+Klon postoji samo na ElevenLabs računu na kojem je napravljen. Kod rotacije na ključ drugog računa
+(`docs/kljucevi.md`) izgovor klonom vraća 404 i ne rotira se.

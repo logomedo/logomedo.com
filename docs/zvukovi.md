@@ -187,3 +187,9 @@ završe u grešci „Nije odabran glas”, a „Vrati greške u red” ih ponovn
 
 Trošak: jedan posao je 1–3 TTS poziva (znakovi teksta) i isto toliko STT poziva. Bilježnica
 od 33 teksta je ~600 znakova po krugu.
+
+## Račun i ključevi (5. 12. 2026.)
+
+ElevenLabs Starter je 2. 12. ostao neplaćen (`past_due`, svaki poziv 401 `payment_issue`). Od tada greška
+računa ne ruši posao: ostaje „čeka”, Queue ga ponavlja s pauzom 30 min, a `/admin/zvukovi` pokazuje natpis
+„Nove snimke izgovora trenutno se ne rade”. Rotacija i opseg ključeva: `docs/kljucevi.md`.
