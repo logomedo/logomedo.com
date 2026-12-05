@@ -38,7 +38,8 @@ export async function popis(g: Gledatelj): Promise<(Biljeznica & { zadataka: num
        (SELECT COUNT(*) FROM biljeznica_zadaci bz WHERE bz.biljeznica_id = b.id) AS zadataka
      FROM biljeznice b JOIN korisnici k ON k.id = b.autor_id
      WHERE ${uvjetOrg("b.org_id", "?1")} ORDER BY b.updated_at DESC`,
-  ).bind(filtarCitanja(g)).all<Biljeznica & { zadataka: number; autor: string }>()).results;
+  ).bind(filtarCitanja(g)).all<Biljeznica & { zadataka: number; autor: string }>()).results
+    .map((b) => (g.superadmin ? b : { ...b, autor: "" })); // e-mail autora samo superadmin (S9 revizija)
 }
 
 /**

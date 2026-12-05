@@ -123,15 +123,21 @@ const SQL_ZADATAK = `SELECT z.id, z.vrsta, z.podrucje_id, z.naslov, z.uputa, z.v
 // organizacije u kojima je član (filtarCitanja), pisanje, brisanje, vraćanje i koš = Write/Admin
 // (filtarPisanja); superadmin sve. Zadatak izvan filtra izgleda kao nepostojeći (404).
 
+/**
+ * E-mail autora (`autor`) vidi samo superadmin (rbac revizija 18. 11., organizacije S9 revizija): član tuđe
+ * organizacije (Čita/Uređuje) dobiva prazno, jer se zadatak serijalizira u HTML urednika.
+ */
+export const bezEmailaAutora = <T extends { autor: string }>(g: Gledatelj, r: T): T => (g.superadmin ? r : { ...r, autor: "" });
+
 export async function popis(g: Gledatelj): Promise<ZadatakRed[]> {
   return (await DB().prepare(`${SQL_ZADATAK} WHERE z.obrisan_at IS NULL AND ${uvjetOrg("z.org_id", "?1")} ORDER BY z.updated_at DESC`)
-    .bind(filtarCitanja(g)).all<ZadatakRed>()).results;
+    .bind(filtarCitanja(g)).all<ZadatakRed>()).results.map((z) => bezEmailaAutora(g, z));
 }
 
 export async function zadatak(id: number, g: Gledatelj): Promise<Zadatak | null> {
   const z = await DB().prepare(`${SQL_ZADATAK} WHERE z.id = ?1 AND z.obrisan_at IS NULL AND ${uvjetOrg("z.org_id", "?2")}`)
     .bind(id, filtarCitanja(g)).first<ZadatakRed>();
-  return z ? sAktivnomVerzijom(z) : null;
+  return z ? sAktivnomVerzijom(bezEmailaAutora(g, z)) : null;
 }
 
 async function sAktivnomVerzijom(z: ZadatakRed): Promise<Zadatak> {

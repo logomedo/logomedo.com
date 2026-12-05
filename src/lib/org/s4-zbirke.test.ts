@@ -258,9 +258,9 @@ test("zadatak kroz zbirku: javna → samo čitanje bez e-maila autora; privatna 
   const z = await zadaci.zadatakZaGledatelja(t, gDora);
   assert.ok(z);
   assert.deepEqual([z.pise, z.krozZbirku, z.autor, z.naslov], [false, true, "", "Anin zadatak"]);
-  // Vlasnik: piše, autor vidljiv; superadmin isto.
-  assert.deepEqual([(await zadaci.zadatakZaGledatelja(t, gAna))!.pise, (await zadaci.zadatakZaGledatelja(t, gAna))!.autor], [true, ANA]);
-  assert.equal((await zadaci.zadatakZaGledatelja(t, gSa))!.pise, true);
+  // Vlasnik: piše; e-mail autora samo superadmin (S9 revizija, s9-revizija.test.ts).
+  assert.deepEqual([(await zadaci.zadatakZaGledatelja(t, gAna))!.pise, (await zadaci.zadatakZaGledatelja(t, gAna))!.autor], [true, ""]);
+  assert.deepEqual([(await zadaci.zadatakZaGledatelja(t, gSa))!.pise, (await zadaci.zadatakZaGledatelja(t, gSa))!.autor], [true, ANA]);
   // Popis i /api/v1 (zadatak) ostaju samo za članove (odluka 1).
   assert.equal(await zadaci.zadatak(t, gDora), null);
   assert.deepEqual(await zadaci.popis(gDora), []);
