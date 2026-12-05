@@ -4,6 +4,7 @@ import { kad } from "../../../lib/katalog";
 import { nazivPodrucja, obrisani as sviObrisani, obrisiVise, podrucja as svaPodrucja, popis, vrati } from "../../../lib/zadaci/baza";
 import { VRSTE } from "../../../lib/zadaci/vrste";
 import { ucitajGledatelja } from "../../../lib/org/baza";
+import { dodajStavke, zbirkeZaDodavanje } from "../../../lib/org/zbirke";
 
 // Vidi zadatke organizacija u kojima je član, briše i vraća gdje smije pisati (docs/organizacije/);
 // superadmin sve, s autorom.
@@ -14,10 +15,17 @@ if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   if (f.get("akcija") === "obrisi") await obrisiVise(f.getAll("id").map(Number).filter((n) => n > 0), g);
   if (f.get("akcija") === "vrati" && !(await vrati(Number(f.get("id")), g))) return new Response("Nema tog zadatka", { status: 404 });
+  // Odabrani zadaci u zbirku (docs/organizacije/, S4); zadatak smije biti u više zbirki.
+  if (f.get("akcija") === "u_zbirku") {
+    const r = await dodajStavke(Number(f.get("zbirka")), g, "zadatak", f.getAll("id").map(Number));
+    if (!r.ok) return new Response(r.greska, { status: r.status });
+    return Astro.redirect(`/admin/zadaci?u_zbirku=${r.dodano}`, 303);
+  }
   return Astro.redirect("/admin/zadaci", 303);
 }
 
-const [zadaci, podrucja, obrisani] = await Promise.all([popis(g), svaPodrucja(), sviObrisani(g)]);
+const [zadaci, podrucja, obrisani, zbirke] = await Promise.all([popis(g), svaPodrucja(), sviObrisani(g), zbirkeZaDodavanje(g)]);
+const uZbirku = Astro.url.searchParams.get("u_zbirku");
 const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id, naziv: nazivPodrucja(podrucja, id), zadaci: zadaci.filter((z) => z.podrucje_id === id) }));
 ---
 <AdminOkvir naslov="Gotovi zadaci" aktivno="zadaci">
@@ -28,6 +36,8 @@ const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id
     </div>
     <a class="gumb glavni mali" href="/admin/predlosci">Novi zadatak</a>
   </div>
+
+  {uZbirku !== null && <p class="ploha poruka">{Number(uZbirku) ? `U zbirku dodano: ${uZbirku}.` : "Odabrani zadaci su već u toj zbirci."}</p>}
 
   <!-- Nespremljeni nacrti s predložaka: samo u ovom pregledniku (lib/zadaci/nacrti.ts), puni ih skripta. -->
   <section class="ploha nacrti" id="nacrti" hidden>
@@ -67,6 +77,14 @@ const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id
     <form id="brisanje" class="brisanje" method="post">
       <button class="gumb mali tihi opasno" name="akcija" value="obrisi" type="submit">Obriši odabrane <span id="broj-odabranih"></span></button>
       <span class="blijedo">Obrisani se mogu vratiti dolje.</span>
+      {zbirke.length > 0 && (
+        <span class="u-zbirku">
+          <select name="zbirka" aria-label="Zbirka">
+            {zbirke.map((z) => <option value={z.id}>{z.naziv}</option>)}
+          </select>
+          <button class="gumb mali" name="akcija" value="u_zbirku" type="submit">Dodaj u zbirku <span class="broj-odabranih"></span></button>
+        </span>
+      )}
     </form>
   )}
 
@@ -118,10 +136,10 @@ const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id
   prikaziNacrte();
 
   // „Odaberi sve” po skupini i broj odabranih na gumbu.
-  const broj = document.getElementById("broj-odabranih");
+  const brojevi = document.querySelectorAll<HTMLElement>("#broj-odabranih, .broj-odabranih");
   const osvjezi = () => {
     const n = document.querySelectorAll<HTMLInputElement>('input[name="id"][form="brisanje"]:checked').length;
-    if (broj) broj.textContent = n ? `(${n})` : "";
+    for (const b of brojevi) b.textContent = n ? `(${n})` : "";
   };
   for (const sve of document.querySelectorAll<HTMLInputElement>("input.sve")) {
     sve.addEventListener("change", () => {
@@ -148,7 +166,10 @@ const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id
   .odjeljak span { color: var(--vrlo-blijedo); margin-left: 4px; }
   .kv { width: 28px; }
   .id { width: 48px; text-align: right; }
-  .brisanje { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-size: .84rem; }
+  .brisanje { display: flex; align-items: center; gap: 12px; margin-top: 16px; font-size: .84rem; flex-wrap: wrap; }
+  .u-zbirku { display: inline-flex; gap: 6px; align-items: center; margin-left: auto; }
+  .u-zbirku select { font: inherit; padding: 4px 8px; border: 1px solid var(--rub-jak); border-radius: 8px; background: var(--povrsina); color: var(--tinta); max-width: 22ch; }
+  .poruka { padding: 10px 14px; margin: 12px 0 0; }
   .obrisani summary { cursor: pointer; }
   td a { text-decoration: none; } td a:hover { text-decoration: underline; }
 </style>

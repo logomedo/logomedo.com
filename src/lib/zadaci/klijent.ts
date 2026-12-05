@@ -39,6 +39,8 @@ export interface Podaci {
   snimkeGlasova?: Record<string, string>;
   /** Nacrt (zadatak.id = 0): ključ u localStorageu (nacrti.ts); zadatak nije u bazi dok se ne spremi. */
   nacrt?: { kljuc: string };
+  /** Samo za čitanje (tuđi zadatak kroz zbirku, Read član): izmjene se vide, ali se ne spremaju (docs/organizacije/, S4). */
+  samoCitanje?: boolean;
 }
 
 type Dijete = Node | string | null | undefined | false;
@@ -89,6 +91,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   if (!["uredi", "okvir", "ispis"].includes(pogled)) pogled = "uredi";
   // Nacrt nije u bazi: od početka je „nespremljen”, a svaka izmjena ide u localStorage.
   const nacrt = p.nacrt;
+  const samoCitanje = !!p.samoCitanje && !nacrt;
   let promijenjeno = !!nacrt;
   let sRijecima = false;
   const glasovaZadatka = VRSTE[vrsta].odnos ? (sadrzaj as Odabir).po_glasovima?.glasovi.length ?? 0 : 0;
@@ -117,6 +120,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
   let lokalnoTimer = 0;
   const lokalno = () => nacrt && zapisiNacrt(nacrt.kljuc, { vrsta, naslov, uputa, podrucje_id: podrucje, stil, sadrzaj, okvir, po: !!poGlasovima() || !!(sadrzaj as { po_glasovima?: unknown }).po_glasovima });
   const oznaci = () => {
+    if (samoCitanje) return;
     promijenjeno = true; spremiGumb.disabled = false; spremiGumb.textContent = nacrt ? "Spremi zadatak" : "Spremi"; stanjeSpremanja();
     if (nacrt) { clearTimeout(lokalnoTimer); lokalnoTimer = setTimeout(lokalno, 300) as unknown as number; }
   };
@@ -1175,6 +1179,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
     location.replace(`/admin/zadaci/${j.id}?spremljeno=1${location.hash}`);
   }
   async function spremi() {
+    if (samoCitanje) return;
     if (nacrt) return spremiNacrt(nacrt.kljuc);
     spremiGumb.disabled = true; spremiGumb.textContent = "Spremam…";
     const o = await fetch(`/admin/api/zadatak/${z.id}`, {
@@ -1352,6 +1357,8 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
 
   /** Pregled za dijete u novoj kartici: POST trenutnog nacrta (nespremljene izmjene se vide, ništa se ne sprema). */
   function dijeteRjesava() {
+    // Samo za čitanje: spremljena verzija (GET), jer se izmjene ne spremaju ni ne šalju.
+    if (samoCitanje) { open(`/admin/zadaci/${z.id}/dijete`, "_blank", "noopener"); return; }
     const f = h("form", { method: "post", action: `/admin/zadaci/${nacrt ? "novi" : z.id}/dijete`, target: "_blank", hidden: true },
       ...([["sadrzaj", JSON.stringify(sadrzaj)], ["naslov", naslov], ["uputa", uputa], ["vrsta", vrsta], ["stil", stil]] as const).map(([name, value]) => h("input", { type: "hidden", name, value })));
     dodaj(globalThis.document.body, f); f.submit(); f.remove();
@@ -1386,7 +1393,7 @@ export function pokreni(korijen: HTMLElement, p: Podaci) {
       pogled === "ispis" ? h("button", { type: "button", class: "gumb glavni mali", onclick: (e: Event) => preuzmiPdf(e) }, "Preuzmi PDF") : null,
       pogled === "ispis" ? h("button", { type: "button", class: "gumb mali", title: "Ista stranica uvećana na A3 (npr. abeceda za zid)", onclick: (e: Event) => preuzmiPdf(e, true) }, "PDF za A3") : null,
       pogled !== "uredi" ? h("button", { type: "button", class: "gumb mali", onclick: () => document.documentElement.requestFullscreen?.() }, "Cijeli zaslon") : null,
-      stanjeEl, spremiGumb,
+      stanjeEl, samoCitanje ? null : spremiGumb,
     );
     bezSkoka(() => {
       if (pogled === "uredi") zamijeni(tijelo, h("div", { class: "z-raspored" }, uredi(), ploca()));

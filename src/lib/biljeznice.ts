@@ -12,7 +12,8 @@ import { brojSlogova, izvediRimu } from "./zadaci/rima";
 import { poIds as pozadinePoId, pozadineU, type Pozadina } from "./pozadine";
 import { TEME, type Tema } from "./teme";
 import { tekstoviIgre } from "./zvukovi";
-import { filtarCitanja, filtarPisanja, smijeVidjetiBiljeznicu, uvjetOrg, type Gledatelj } from "./org/pristup";
+import { filtarCitanja, filtarPisanja, smijePisati, smijeVidjetiBiljeznicu, uvjetOrg, type Gledatelj } from "./org/pristup";
+import { zbirkeStavke } from "./org/baza";
 
 const DB = () => env.DB;
 
@@ -46,6 +47,20 @@ export async function popis(g: Gledatelj): Promise<(Biljeznica & { zadataka: num
  */
 export const poId = (id: number, g: Gledatelj) =>
   DB().prepare(`${SQL_B} WHERE id = ?1 AND ${uvjetOrg("org_id", "?2")}`).bind(id, filtarCitanja(g)).first<Biljeznica>();
+
+/**
+ * Bilježnica za admin stranicu: član organizacije kao `poId` (`pise` po pravu pisanja), a uz to gledatelj
+ * koji je vidi kroz zbirku (docs/organizacije/, S4), samo za čitanje (`pise: false`, `krozZbirku: true`).
+ */
+export async function biljeznicaZaGledatelja(id: number, g: Gledatelj): Promise<(Biljeznica & { pise: boolean; krozZbirku: boolean }) | null> {
+  const b = await poId(id, g);
+  if (b) return { ...b, pise: smijePisati(g, b), krozZbirku: false };
+  if (g.superadmin || !Number.isInteger(id)) return null;
+  const r = await DB().prepare(`SELECT b.id, b.slug, b.naslov, b.podnaslov, b.tema, b.stil, b.javna, b.updated_at, b.org_id
+    FROM biljeznice b JOIN organizacije o ON o.id = b.org_id WHERE b.id = ? AND o.obrisan_at IS NULL`).bind(id).first<Biljeznica>();
+  if (!r || !smijeVidjetiBiljeznicu(g, r, await zbirkeStavke("biljeznica", id))) return null;
+  return { ...r, pise: false, krozZbirku: true };
+}
 export const poSlugu = (s: string) => DB().prepare(`${SQL_B} WHERE slug = ?`).bind(s).first<Biljeznica>();
 
 /** Zadaci bilježnice redom, s aktivnom verzijom sadržaja. */
@@ -157,6 +172,8 @@ export async function obrisi(id: number, email: string, g: Gledatelj) {
   const autor = filtarPisanja(g);
   await DB().batch(sZapisom({ tko: email, radnja: "biljeznica.obrisana", tablica: "biljeznice", grupa: novaGrupa() }, id, [
     DB().prepare(`DELETE FROM biljeznica_zadaci WHERE biljeznica_id IN (SELECT id FROM biljeznice WHERE ${vlastita})`).bind(id, autor),
+    // Stavka zbirke pokazuje na bilježnicu (FK): briše se s njom (docs/organizacije/, S4).
+    DB().prepare(`DELETE FROM zbirka_stavke WHERE biljeznica_id IN (SELECT id FROM biljeznice WHERE ${vlastita})`).bind(id, autor),
     DB().prepare(`DELETE FROM biljeznice WHERE ${vlastita}`).bind(id, autor),
   ]));
 }
@@ -178,6 +195,8 @@ export async function spremi(id: number, email: string, x: { naslov: string; pod
     DB().prepare(`UPDATE biljeznice SET naslov = ?3, podnaslov = ?4, slug = ?5, javna = ?6, tema = ?7, updated_at = datetime('now') WHERE ${vlastita}`)
       .bind(id, autor, x.naslov.slice(0, 120), x.podnaslov.slice(0, 200) || null, s, x.javna ? 1 : 0, x.tema),
     DB().prepare(`DELETE FROM biljeznica_zadaci WHERE biljeznica_id IN (SELECT id FROM biljeznice WHERE ${vlastita})`).bind(id, autor),
+    // Stavka zbirke pokazuje na bilježnicu (FK): briše se s njom (docs/organizacije/, S4).
+    DB().prepare(`DELETE FROM zbirka_stavke WHERE biljeznica_id IN (SELECT id FROM biljeznice WHERE ${vlastita})`).bind(id, autor),
     ...x.zadaci.slice(0, 40).map((z, i) =>
       DB().prepare(
         `INSERT OR IGNORE INTO biljeznica_zadaci (biljeznica_id, zadatak_id, redoslijed)

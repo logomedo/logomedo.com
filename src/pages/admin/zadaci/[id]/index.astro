@@ -1,7 +1,7 @@
 ---
 import AdminOkvir from "../../../../components/AdminOkvir.astro";
 import Ikona from "../../../../components/Ikona.astro";
-import { glasoviRijeci, nazivPodrucja, podrucja as svaPodrucja, stilovi as sviStilovi, sveRijeci, zadatak as nadji } from "../../../../lib/zadaci/baza";
+import { glasoviRijeci, nazivPodrucja, podrucja as svaPodrucja, stilovi as sviStilovi, sveRijeci, zadatakZaGledatelja } from "../../../../lib/zadaci/baza";
 import { jeVrsta, normaliziraj, VRSTE, type Vrsta } from "../../../../lib/zadaci/vrste";
 import { slozNacrt, type Nacrt } from "../../../../lib/zadaci/nacrt";
 import { normalizirajOkvir } from "../../../../lib/okviri";
@@ -41,8 +41,13 @@ const z = novi
   ? { id: 0, vrsta: nacrtVrsta!, naslov: nacrt?.naslov ?? "", uputa: nacrt?.uputa ?? null, podrucje_id: nacrt?.podrucje_id ?? null,
       aktivna_verzija: 0, rjesavanja: 0, stil: "ilustracija", okvir: normalizirajOkvir(null),
       sadrzaj: nacrt?.sadrzaj ?? normaliziraj(nacrtVrsta!, {}) }
-  : await nadji(Number(Astro.params.id), g);
+  : await zadatakZaGledatelja(Number(Astro.params.id), g);
 if (!z) return new Response("Nema tog zadatka", { status: 404 });
+// Samo za čitanje (vidi ga kroz zbirku ili kao Read član): urednik bez spremanja, svaki POST 403 (odluka 14).
+const pise = novi || ("pise" in z && z.pise);
+if (!novi && Astro.request.method === "POST" && !pise) return new Response("Nemaš pravo mijenjati ovaj zadatak", { status: 403 });
+// Povratak u zbirku iz koje je otvoren (?iz=<organizacija>/<zbirka>), inače u Gotove zadatke.
+const iz = /^[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}$/.test(Astro.url.searchParams.get("iz") ?? "") ? Astro.url.searchParams.get("iz")! : null;
 
 // Izgovor (ElevenLabs) za spremljenu verziju zadatka: isti tekstovi koje igra izgovara, uz kraj
 // zadane teme. Pregled za dijete govori samo odobrene snimke (docs/zvukovi.md).
@@ -71,6 +76,7 @@ const snimkeGlasova = z.vrsta === "koje_slovo" || z.vrsta === "pozicija_glasa"
   : undefined;
 const podaci = {
   zadatak: z,
+  samoCitanje: !pise,
   snimkeGlasova,
   // Nacrt: true = upravo složen s predloška (POST), false = osvježavanje, nacrt je u pregledniku.
   slozenNacrt: novi ? !!nacrt : undefined,
@@ -86,11 +92,13 @@ const json = JSON.stringify(podaci).replace(/</g, "\\u003c");
 <AdminOkvir naslov={z.naslov || VRSTE[z.vrsta].naziv} aktivno="zadaci">
   <div class="z-zaglavlje">
     <div>
-      <a class="mrvice" href="/admin/zadaci"><Ikona ime="natrag" velicina={16} /> Gotovi zadaci</a>
+      {iz ? <a class="mrvice" href={`/admin/o/${iz}`}><Ikona ime="natrag" velicina={16} /> Zbirka</a>
+        : <a class="mrvice" href={pise ? "/admin/zadaci" : "/admin/zbirke"}><Ikona ime="natrag" velicina={16} /> {pise ? "Gotovi zadaci" : "Zbirke"}</a>}
       <h1>{z.naslov || VRSTE[z.vrsta].naziv}</h1>
       <p class="podnaslov"><span class="oznaka med">{VRSTE[z.vrsta].naziv}</span> {nazivPodrucja(podrucja, z.podrucje_id)}{novi ? " · nacrt" : ` · verzija ${z.aktivna_verzija}`}</p>
     </div>
-    {!novi && <div class="z-zaglavlje-desno">
+    {!novi && !pise && <div class="z-zaglavlje-desno"><span class="oznaka" id="samo-citanje" title="Možeš ga pregledati, pustiti djetetu i preuzeti PDF; izmjene se ne spremaju">Samo za čitanje</span></div>}
+    {!novi && pise && <div class="z-zaglavlje-desno">
       <form class="z-izgovor" method="post">
         <input type="hidden" name="akcija" value="zvukovi" />
         <span class="sitno blijedo" title="Snimke za spremljenu verziju: riječi, uputa i rečenica na kraju">

@@ -7,12 +7,13 @@ import Ikona from "../../../components/Ikona.astro";
 import { ucitajGledatelja } from "../../../lib/org/baza";
 import { ucitajProfil } from "../../../lib/org/profil";
 import { jePrivremeniHandle } from "../../../lib/org/handle";
+import { brojBiljeznica, brojZadataka, NAZIV_VIDLJIVOSTI } from "../../../lib/org/zbirke";
 
 const g = await ucitajGledatelja(Astro.locals.admin!);
 const p = await ucitajProfil(Astro.params.handle ?? "", g);
 if (!p) return new Response("Nema tog profila", { status: 404 });
 const privremeni = jePrivremeniHandle(p.handle);
-const VIDLJIVOST = { privatno: "Privatno", prijatelji: "Prijatelji", javno: "Javno" } as const;
+const VIDLJIVOST = NAZIV_VIDLJIVOSTI;
 // Mjesta za S5 (prijateljstvo) i S6 (zahtjev za pristup); dok ne postoje, ostaju skrivena.
 const PRIJATELJSTVO = false;
 const PRISTUP = false;
@@ -44,12 +45,13 @@ const PRISTUP = false;
       <ul>
         {p.zbirke.map((z) => (
           <li>
-            <b>{z.naziv}</b> <span class="oznaka">{VIDLJIVOST[z.vidljivost]}</span>
+            <a href={`/admin/o/${p.handle}/${z.handle}`}><b>{z.naziv}</b></a> <span class="oznaka">{VIDLJIVOST[z.vidljivost]}</span>
+            <span class="blijedo sitno">{brojZadataka(z.zadataka)}{z.biljeznica ? `, ${brojBiljeznica(z.biljeznica)}` : ""}</span>
             {z.opis && <span class="opis">{z.opis}</span>}
           </li>
         ))}
       </ul>
-    ) : <p class="opis">{p.moj ? "Još nemaš zbirki." : "Još nema zbirki koje možeš vidjeti."}</p>}
+    ) : <p class="opis">{p.moj ? <>Još nemaš zbirki. <a href="/admin/zbirke">Napravi prvu</a>.</> : "Još nema zbirki koje možeš vidjeti."}</p>}
   </section>
 </AdminOkvir>
 
@@ -62,6 +64,7 @@ const PRISTUP = false;
   .zbirke ul { list-style: none; margin: 0; padding: 0; }
   .zbirke li { padding: 10px 0; }
   .zbirke li + li { border-top: 1px solid var(--rub); }
+  .zbirke li a { text-decoration: none; } .zbirke li a:hover { text-decoration: underline; }
   .opis { display: block; margin-top: 4px; color: var(--blijedo); font-size: .88rem; line-height: 1.45; }
   .obavijest { margin-top: 16px; max-width: 640px; }
 </style>

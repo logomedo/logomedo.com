@@ -1,17 +1,17 @@
 import type { APIRoute } from "astro";
-import { obrisi, spremi, zadatak } from "../../../../lib/zadaci/baza";
+import { obrisi, spremi, zadatakZaGledatelja } from "../../../../lib/zadaci/baza";
 import { ucitajGledatelja } from "../../../../lib/org/baza";
 
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { "content-type": "application/json" } });
 
 /**
  * JSON: spremanje iz editora. Form `akcija=obrisi`: meko brisanje. Zadatak izvan organizacija
- * gledatelja: 404; vidi ga, a ne smije pisati (Read član): 403 (docs/organizacije/).
+ * gledatelja: 404; vidi ga, a ne smije pisati (Read član ili kroz zbirku): 403 (docs/organizacije/).
  */
 export const POST: APIRoute = async ({ request, params, locals }) => {
   const id = Number(params.id);
   const g = await ucitajGledatelja(locals.admin!);
-  const nijeSpremljeno = async () => ((await zadatak(id, g)) ? 403 : 404);
+  const nijeSpremljeno = async () => ((await zadatakZaGledatelja(id, g)) ? 403 : 404);
   if ((request.headers.get("content-type") ?? "").startsWith("application/json")) {
     const b = (await request.json().catch(() => null)) as Record<string, unknown> | null;
     if (!b) return json({ error: "Neispravan JSON" }, 400);

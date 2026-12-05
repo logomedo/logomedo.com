@@ -91,6 +91,9 @@ export interface ZbirkaNaProfilu {
   naziv: string;
   opis: string | null;
   vidljivost: Vidljivost;
+  /** Neobrisani zadaci u zbirci (izravno, bez onih kroz bilježnice). */
+  zadataka: number;
+  biljeznica: number;
 }
 
 export interface Profil {
@@ -103,7 +106,7 @@ export interface Profil {
   javni: boolean;
   /** Gledatelj je Admin organizacije (svoj profil): vidi poveznicu na Postavke. */
   moj: boolean;
-  /** Samo zbirke koje gledatelj smije vidjeti (S4 ih puni). */
+  /** Samo zbirke koje gledatelj smije vidjeti, s brojem zadataka (S4). */
   zbirke: ZbirkaNaProfilu[];
 }
 
@@ -128,11 +131,14 @@ export async function ucitajProfil(ulaz: string, g: Gledatelj, db: D1Database = 
   };
   if (!smijeVidjetiProfil(g, pristup)) return null;
   const zbirke = (await db.prepare(
-    `SELECT id, org_id, handle, naziv, opis, vidljivost, obrisan_at FROM zbirke
-     WHERE org_id = ? AND obrisan_at IS NULL ORDER BY updated_at DESC, id DESC`,
+    `SELECT z.id, z.org_id, z.handle, z.naziv, z.opis, z.vidljivost, z.obrisan_at,
+       (SELECT COUNT(*) FROM zbirka_stavke s JOIN zadaci t ON t.id = s.zadatak_id AND t.obrisan_at IS NULL
+         WHERE s.zbirka_id = z.id) AS zadataka,
+       (SELECT COUNT(*) FROM zbirka_stavke s WHERE s.zbirka_id = z.id AND s.biljeznica_id IS NOT NULL) AS biljeznica
+     FROM zbirke z WHERE z.org_id = ? AND z.obrisan_at IS NULL ORDER BY z.updated_at DESC, z.id DESC`,
   ).bind(o.id).all<ZbirkaNaProfilu & { org_id: number; obrisan_at: string | null }>()).results
     .filter((z) => smijeVidjetiZbirku(g, { ...z, org_obrisan_at: o.obrisan_at }))
-    .map(({ id, handle, naziv, opis, vidljivost }) => ({ id, handle, naziv, opis, vidljivost }));
+    .map(({ id, handle, naziv, opis, vidljivost, zadataka, biljeznica }) => ({ id, handle, naziv, opis, vidljivost, zadataka, biljeznica }));
   return {
     orgId: o.id, handle: o.handle, ime: (o.naziv ?? o.ime ?? "").trim() || o.handle, opis: o.opis ?? "",
     osobna, javni, moj: !g.superadmin && smijeUpravljati(g, o.id), zbirke,

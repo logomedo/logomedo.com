@@ -1,27 +1,28 @@
 ---
-import AdminOkvir from "../../../components/AdminOkvir.astro";
-import Ikona from "../../../components/Ikona.astro";
-import { generirajSlike, obrisi, poId, provjeriPolja, spremi, stanjeSlika, tekstoviBiljeznice, zadaciBiljeznice } from "../../../lib/biljeznice";
-import { dodajZvukove, stanjeZvukova } from "../../../lib/zvukovi";
-import { izgovorZa } from "../../../lib/zvukovi-tekst";
-import { brojEkrana, brojLampica } from "../../../lib/biljeznice-ekrani";
-import { jeTema, TEME, type Tema } from "../../../lib/teme";
-import { popis as sviZadaci } from "../../../lib/zadaci/baza";
-import { VRSTE } from "../../../lib/zadaci/vrste";
-import { ucitajGledatelja } from "../../../lib/org/baza";
-import { smijePisati } from "../../../lib/org/pristup";
+import AdminOkvir from "../../../../components/AdminOkvir.astro";
+import Ikona from "../../../../components/Ikona.astro";
+import { biljeznicaZaGledatelja, generirajSlike, obrisi, provjeriPolja, spremi, stanjeSlika, tekstoviBiljeznice, zadaciBiljeznice } from "../../../../lib/biljeznice";
+import { dodajZvukove, stanjeZvukova } from "../../../../lib/zvukovi";
+import { izgovorZa } from "../../../../lib/zvukovi-tekst";
+import { brojEkrana, brojLampica } from "../../../../lib/biljeznice-ekrani";
+import { jeTema, TEME, type Tema } from "../../../../lib/teme";
+import { popis as sviZadaci } from "../../../../lib/zadaci/baza";
+import { VRSTE } from "../../../../lib/zadaci/vrste";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
 
-// Bilježnica izvan organizacija gledatelja je 404 za prikaz i sve akcije; akcije još traže pravo pisanja
-// (403). Izbornik nudi zadatke organizacija u kojima je član, isti skup koji spremi() pušta (docs/organizacije/).
+// Bilježnica koju gledatelj ne vidi (ni kao član ni kroz zbirku) je 404 za prikaz i sve akcije; akcije još
+// traže pravo pisanja (403). Izbornik nudi zadatke organizacija u kojima je član, isti skup koji spremi()
+// pušta (docs/organizacije/). Kroz zbirku (S4) je samo za čitanje: popis zadataka, „Dijete rješava”.
 const g = await ucitajGledatelja(Astro.locals.admin!);
 const id = Number(Astro.params.id);
-let b = await poId(id, g);
+let b = await biljeznicaZaGledatelja(id, g);
 if (!b) return new Response("Nema te bilježnice", { status: 404 });
+const iz = /^[a-z0-9-]{1,60}\/[a-z0-9-]{1,60}$/.test(Astro.url.searchParams.get("iz") ?? "") ? Astro.url.searchParams.get("iz")! : null;
 
 let poruka = "";
 let greska = "";
 if (Astro.request.method === "POST") {
-  if (!smijePisati(g, b)) return new Response("Nemaš pravo mijenjati ovu bilježnicu", { status: 403 });
+  if (!b.pise) return new Response("Nemaš pravo mijenjati ovu bilježnicu", { status: 403 });
   const f = await Astro.request.formData();
   if (f.get("akcija") === "generiraj") {
     const n = await generirajSlike(b, Astro.locals.admin!.email);
@@ -61,7 +62,10 @@ if (zvukova !== null) poruka = Number(zvukova) ? `U red izgovora dodano ${zvukov
 if (Astro.url.searchParams.has("spremljeno")) poruka = "Spremljeno.";
 if (Astro.url.searchParams.has("nova")) poruka = "Bilježnica je napravljena. Dodaj joj zadatke ispod i spremi.";
 
-const [zadaci, stanje, svi, zvuci] = await Promise.all([zadaciBiljeznice(id), stanjeSlika(b), sviZadaci(g), tekstoviBiljeznice(b).then(stanjeZvukova)]);
+// Samo za čitanje ne treba izbornik, slike ni izgovor (sve to služi uređivanju).
+const [zadaci, stanje, svi, zvuci] = b.pise
+  ? await Promise.all([zadaciBiljeznice(id), stanjeSlika(b), sviZadaci(g), tekstoviBiljeznice(b).then(stanjeZvukova)])
+  : [await zadaciBiljeznice(id), [], [], []];
 const zvukaOdobreno = zvuci.filter((z) => z.odobren).length;
 const zvukaBez = zvuci.filter((z) => !z.odobren && !z.kandidata && !z.u_redu && !z.bez_ponavljanja).length;
 const ukljuceni = new Set(zadaci.map((z) => z.id));
@@ -74,24 +78,45 @@ const bez = stanje.filter((s) => !s.odobrena && !s.kandidata && !s.u_redu).lengt
 <AdminOkvir naslov={b.naslov} aktivno="biljeznice">
   <div class="naslov">
     <div>
-      <a class="mrvice" href="/admin/biljeznice"><Ikona ime="natrag" velicina={16} /> Bilježnice</a>
+      {iz ? <a class="mrvice" href={`/admin/o/${iz}`}><Ikona ime="natrag" velicina={16} /> Zbirka</a>
+        : <a class="mrvice" href={b.pise ? "/admin/biljeznice" : "/admin/zbirke"}><Ikona ime="natrag" velicina={16} /> {b.pise ? "Bilježnice" : "Zbirke"}</a>}
       <h1>{b.naslov}</h1>
-      <p class="podnaslov">{ekrana} ekrana, {lampica} × {tema.jedinica[0]} · tema <b>{tema.naziv}</b> · slike u stilu <b>{b.stil}</b>: {odobrenih} od {stanje.length} odobreno</p>
+      <p class="podnaslov">{ekrana} ekrana, {lampica} × {tema.jedinica[0]} · tema <b>{tema.naziv}</b>{b.pise && <> · slike u stilu <b>{b.stil}</b>: {odobrenih} od {stanje.length} odobreno</>}</p>
     </div>
     <div class="akcije">
-      <a class="gumb" href={`/b/${b.slug}`} target="_blank" rel="noopener">Otvori igru</a>
-      <a class="gumb" href={`/b/${b.slug}/ispis`} target="_blank" rel="noopener">Ispis</a>
-      <form method="post" class="brisi" data-potvrda={`Obrisati bilježnicu „${b.naslov}”? Zadaci ostaju u Zadacima, a poveznica za roditelje prestaje raditi.`}>
+      <a class="gumb" href={`/admin/biljeznice/${b.id}/dijete`} target="_blank" rel="noopener">Dijete rješava ↗</a>
+      {(b.pise || !!b.javna) && <a class="gumb" href={`/b/${b.slug}`} target="_blank" rel="noopener">Otvori igru</a>}
+      {(b.pise || !!b.javna) && <a class="gumb" href={`/b/${b.slug}/ispis`} target="_blank" rel="noopener">Ispis</a>}
+      {!b.pise && <span class="oznaka" id="samo-citanje">Samo za čitanje</span>}
+      {b.pise && <form method="post" class="brisi" data-potvrda={`Obrisati bilježnicu „${b.naslov}”? Zadaci ostaju u Zadacima, a poveznica za roditelje prestaje raditi.`}>
         <button class="gumb opasno" name="akcija" value="obrisi" type="submit">Obriši bilježnicu</button>
-      </form>
+      </form>}
     </div>
   </div>
 
   {poruka && !greska && <p class="ploha poruka">{poruka}</p>}
   {greska && <p class="ploha poruka greska">{greska} Ništa nije spremljeno.</p>}
-  {!zadaci.length && <p class="ploha poruka">Bilježnica još nema zadataka: odaberi ih u „Dodaj zadatak na kraj” i spremi.</p>}
+  {b.pise && !zadaci.length && <p class="ploha poruka">Bilježnica još nema zadataka: odaberi ih u „Dodaj zadatak na kraj” i spremi.</p>}
 
-  <div class="raspored">
+  {!b.pise && (
+    <section class="ploha polja citanje">
+      {b.podnaslov && <p>{b.podnaslov}</p>}
+      <h2 class="odjeljak">Zadaci redom</h2>
+      {zadaci.length ? (
+        <ol class="zadaci">
+          {zadaci.map((z) => (
+            <li>
+              <a href={`/admin/zadaci/${z.id}${iz ? `?iz=${iz}` : ""}`}><b>{z.naslov || VRSTE[z.vrsta].naziv}</b></a>
+              <span class="oznaka">{VRSTE[z.vrsta].naziv}</span>
+            </li>
+          ))}
+        </ol>
+      ) : <p class="sitno blijedo">Bilježnica još nema zadataka.</p>}
+      <p class="sitno blijedo">Zadatak otvori za pregled i PDF. U svoju bilježnicu ga zasad ne možeš dodati.</p>
+    </section>
+  )}
+
+  {b.pise && <div class="raspored">
     <form method="post" class="ploha polja">
       <input type="hidden" name="akcija" value="spremi" />
       <label for="naslov">Naslov</label>
@@ -187,7 +212,7 @@ const bez = stanje.filter((s) => !s.odobrena && !s.kandidata && !s.u_redu).lengt
         </tbody>
       </table>
     </section>
-  </div>
+  </div>}
 </AdminOkvir>
 
 <style>

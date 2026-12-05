@@ -41,6 +41,8 @@ export const TRAKE = {
         { kod: "predlosci", href: "/admin/predlosci", tekst: "Novi zadatak", ikona: "predlosci" },
         { kod: "zadaci", href: "/admin/zadaci", tekst: "Zadaci", ikona: "zadaci" },
         { kod: "biljeznice", href: "/admin/biljeznice", tekst: "Bilježnice", ikona: "biljeznica" },
+        // Zbirke (docs/organizacije/, S4): moje zbirke; tuđe se otvaraju s profila.
+        { kod: "zbirke", href: "/admin/zbirke", tekst: "Zbirke", ikona: "ploca" },
       ] },
     ],
     alati: [

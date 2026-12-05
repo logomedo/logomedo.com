@@ -1,0 +1,125 @@
+---
+// Moje zbirke (docs/organizacije/, S4, odluka 11): zbirke organizacija u kojima sam član, nova zbirka u
+// osobnoj organizaciji, vraćanje obrisanih. Pravo računa pristup.ts kroz src/lib/org/zbirke.ts.
+import AdminOkvir from "../../../components/AdminOkvir.astro";
+import Ikona from "../../../components/Ikona.astro";
+import { kad } from "../../../lib/katalog";
+import { autorIOrg } from "../../../lib/zadaci/baza";
+import { ucitajGledatelja } from "../../../lib/org/baza";
+import { brojBiljeznica, brojZadataka, mojeZbirke, NAZIV_MAX, NAZIV_VIDLJIVOSTI, OPIS_MAX, stvoriZbirku, VIDLJIVOSTI, vratiZbirku } from "../../../lib/org/zbirke";
+
+const admin = Astro.locals.admin!;
+let g = await ucitajGledatelja(admin);
+let greska = "";
+const unos = { naziv: "", opis: "", vidljivost: "privatno" };
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  if (f.get("akcija") === "nova") {
+    Object.assign(unos, { naziv: String(f.get("naziv") ?? ""), opis: String(f.get("opis") ?? ""), vidljivost: String(f.get("vidljivost") ?? "") });
+    // Zbirka ide u osobnu organizaciju (izbor organizacije u S8); superadmin bez retka ga dobiva ovdje.
+    const { autorId, orgId } = await autorIOrg(admin.email);
+    g = await ucitajGledatelja({ uloga: admin.uloga, korisnikId: admin.korisnikId ?? autorId });
+    const r = await stvoriZbirku(g, orgId, unos);
+    if (r.ok) return Astro.redirect(`/admin/o/${r.orgHandle}/${r.adresa}?nova=1`, 303);
+    if (r.status !== 400) return new Response(r.greska, { status: r.status });
+    greska = r.greska;
+  } else if (f.get("akcija") === "vrati") {
+    const r = await vratiZbirku(Number(f.get("id")), g);
+    if (!r.ok) return new Response(r.greska, { status: r.status });
+    return Astro.redirect("/admin/zbirke", 303);
+  } else return new Response("Nepoznata radnja", { status: 400 });
+}
+
+const { zbirke, obrisane } = await mojeZbirke(g);
+const obrisana = Astro.url.searchParams.has("obrisana");
+---
+<AdminOkvir naslov="Zbirke" aktivno="zbirke">
+  <div class="naslov">
+    <div>
+      <h1>Zbirke</h1>
+      <p class="podnaslov">Složi zadatke i bilježnice u zbirku i odluči tko je vidi. Drugi logopedi je otvaraju s tvog profila.</p>
+    </div>
+    <a class="gumb tihi" href="/admin/o/ja"><Ikona ime="profil" /> Moj profil</a>
+  </div>
+
+  {obrisana && <p class="ploha poruka">Zbirka je obrisana. Zadaci i bilježnice su ostali gdje su bili; zbirku možeš vratiti dolje.</p>}
+
+  <div class="raspored">
+    <section>
+      {zbirke.length ? (
+        <ul class="popis">
+          {zbirke.map((z) => (
+            <li class="ploha">
+              <div class="red">
+                <a href={`/admin/o/${z.org_handle}/${z.handle}`}><b>{z.naziv}</b></a>
+                <span class="oznaka">{NAZIV_VIDLJIVOSTI[z.vidljivost]}</span>
+              </div>
+              <span class="blijedo sitno">{brojZadataka(z.zadataka)}{z.biljeznica ? `, ${brojBiljeznica(z.biljeznica)}` : ""} · izmijenjeno {kad(z.updated_at)}</span>
+              {z.opis && <span class="opis">{z.opis}</span>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <div class="ploha prazno"><h2>Još nemaš zbirki</h2><p>Napravi prvu desno, pa joj dodaj zadatke iz <a href="/admin/zadaci">Gotovih zadataka</a>.</p></div>
+      )}
+
+      {obrisane.length > 0 && (
+        <details class="obrisane">
+          <summary class="odjeljak">Obrisane <span>{obrisane.length}</span></summary>
+          <ul class="popis">
+            {obrisane.map((z) => (
+              <li class="ploha red">
+                <span class="blijedo">{z.naziv}</span>
+                <form method="post"><input type="hidden" name="id" value={z.id} /><button class="gumb mali tihi" name="akcija" value="vrati" type="submit">Vrati</button></form>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </section>
+
+    <form method="post" class="ploha polja" id="nova">
+      <h2>Nova zbirka</h2>
+      {greska && <p class="greska" role="alert">{greska}</p>}
+      <input type="hidden" name="akcija" value="nova" />
+      <label for="naziv">Naziv</label>
+      <input id="naziv" name="naziv" value={unos.naziv} maxlength={NAZIV_MAX} required placeholder="npr. Glas R na početku riječi" />
+      <label for="opis">Opis <span class="blijedo">(nije obavezno)</span></label>
+      <textarea id="opis" name="opis" maxlength={OPIS_MAX} rows="3">{unos.opis}</textarea>
+      <fieldset>
+        <legend>Tko je vidi</legend>
+        {VIDLJIVOSTI.map((v) => (
+          <label class="kvacica"><input type="radio" name="vidljivost" value={v} checked={unos.vidljivost === v} /> {NAZIV_VIDLJIVOSTI[v]}
+            <span class="blijedo sitno">{v === "privatno" ? "samo ti" : v === "prijatelji" ? "ti i prijatelji (prijatelji stižu uskoro; dotad samo ti)" : "svi prijavljeni logopedi"}</span></label>
+        ))}
+      </fieldset>
+      <button class="gumb glavni" type="submit"><Ikona ime="plus" /> Napravi zbirku</button>
+    </form>
+  </div>
+</AdminOkvir>
+
+<style>
+  .raspored { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; margin-top: 20px; }
+  @media (max-width: 900px) { .raspored { grid-template-columns: 1fr; } }
+  .popis { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  .popis li { padding: 14px 18px; display: flex; flex-direction: column; gap: 4px; }
+  .popis li.red, .red { flex-direction: row; display: flex; align-items: center; gap: 10px; justify-content: space-between; flex-wrap: wrap; }
+  .popis .red { justify-content: flex-start; }
+  .popis a { text-decoration: none; } .popis a:hover { text-decoration: underline; }
+  .opis { color: var(--blijedo); font-size: .88rem; line-height: 1.45; }
+  .sitno { font-size: .82rem; }
+  .poruka { padding: 12px 16px; margin-top: 16px; }
+  .polja { padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .polja h2 { margin: 0 0 6px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .polja label { margin-top: 8px; }
+  .polja input:not([type=radio]), .polja textarea { font: inherit; padding: 8px 10px; border: 1px solid var(--rub-jak); border-radius: 10px; background: var(--povrsina); color: var(--tinta); }
+  .polja fieldset { border: 0; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; }
+  .polja legend { font-weight: 600; margin-bottom: 4px; }
+  .kvacica { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-weight: 550; margin-top: 0 !important; }
+  .polja .gumb { margin-top: 14px; align-self: flex-start; }
+  .greska { color: var(--greska); background: var(--greska-blago); padding: 8px 12px; border-radius: 10px; font-weight: 600; margin: 0; }
+  .odjeljak { font-size: .74rem; text-transform: uppercase; letter-spacing: .1em; color: var(--blijedo); font-weight: 650; margin: 30px 0 12px; cursor: pointer; }
+  .odjeljak span { color: var(--vrlo-blijedo); margin-left: 4px; }
+  .obrisane form { margin: 0; }
+</style>

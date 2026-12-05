@@ -1,0 +1,14 @@
+---
+// Bilježnica kako je dijete vidi, u adminu (docs/organizacije/, S4): ista igra kao javna /b/<slug>, ali i za
+// nejavnu bilježnicu i za gledatelja koji je vidi kroz zbirku. Samo GET, ništa se ne sprema.
+import IgraDjeteta from "../../../../components/IgraDjeteta.astro";
+import { biljeznicaZaGledatelja, podaci } from "../../../../lib/biljeznice";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
+
+const b = await biljeznicaZaGledatelja(Number(Astro.params.id), await ucitajGledatelja(Astro.locals.admin!));
+if (!b) return new Response("Nema te bilježnice", { status: 404 });
+if (Astro.request.method !== "GET") return new Response("Nemaš pravo mijenjati ovu bilježnicu", { status: b.pise ? 405 : 403 });
+const p = await podaci(b);
+---
+<IgraDjeteta naslov={b.naslov} podnaslov={b.podnaslov} tema={b.tema} zadaci={p.zadaci} rijeci={p.rijeci} pozadine={p.pozadine}
+  prazno="Bilježnica još nema nijedan zadatak spreman za igru." />

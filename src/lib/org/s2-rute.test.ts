@@ -436,13 +436,13 @@ function datoteke(dir: string): string[] {
 
 test("#21–#25 .astro rute: gledatelj iz sesije (ucitajGledatelja), nijedna ne gradi svoje pravilo", () => {
   for (const r of ["admin/zadaci/index.astro", "admin/zadaci/[id]/index.astro", "admin/zadaci/[id]/dijete.astro",
-    "admin/biljeznice/index.astro", "admin/biljeznice/[id].astro"]) {
+    "admin/biljeznice/index.astro", "admin/biljeznice/[id]/index.astro", "admin/biljeznice/[id]/dijete.astro"]) {
     const s = readFileSync(join(SRC, "pages", r), "utf8");
     assert.ok(s.includes("ucitajGledatelja(Astro.locals.admin!)"), r);
     assert.ok(!/autor_id|korisnikId/.test(s), r);
   }
-  // Pisanje na bilježnici i zvukovi zadatka traže smijePisati (403).
-  assert.ok(readFileSync(join(SRC, "pages/admin/biljeznice/[id].astro"), "utf8").includes("if (!smijePisati(g, b))"));
+  // Pisanje na bilježnici (pise = smijePisati u biljeznicaZaGledatelja, S4) i zvukovi zadatka traže pravo pisanja (403).
+  assert.ok(readFileSync(join(SRC, "pages/admin/biljeznice/[id]/index.astro"), "utf8").includes("if (!b.pise)"));
   assert.ok(readFileSync(join(SRC, "pages/admin/zadaci/[id]/index.astro"), "utf8").includes("smijePisati(g, z"));
 });
 

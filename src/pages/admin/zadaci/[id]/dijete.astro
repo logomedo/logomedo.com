@@ -3,20 +3,22 @@
 // GET: spremljena verzija. POST (iz editora, nova kartica): trenutni nacrt, i nespremljen.
 // Tema: ?tema=proljece (zadano božić). Rješavanje se ne sprema.
 import IgraDjeteta from "../../../../components/IgraDjeteta.astro";
-import { zadatak as nadji } from "../../../../lib/zadaci/baza";
+import { zadatakZaGledatelja } from "../../../../lib/zadaci/baza";
 import { jeVrsta, normaliziraj, VRSTE } from "../../../../lib/zadaci/vrste";
 import { rijeciIPozadine } from "../../../../lib/biljeznice";
 import { jeTema } from "../../../../lib/teme";
 import { ucitajGledatelja } from "../../../../lib/org/baza";
 
-// Zadatak izvan organizacija gledatelja je 404, i za GET i za POST nacrta (docs/organizacije/).
+// Zadatak koji gledatelj ne vidi (ni kao član ni kroz zbirku) je 404, i za GET i za POST nacrta (docs/organizacije/).
 // /admin/zadaci/novi/dijete: nespremljeni nacrt (samo POST iz urednika, vrsta i stil iz forme).
 const f = Astro.request.method === "POST" ? await Astro.request.formData() : null;
 const vrstaNacrta = String(f?.get("vrsta") ?? "");
 const z = Astro.params.id === "novi"
   ? (f && jeVrsta(vrstaNacrta) ? { vrsta: vrstaNacrta, stil: String(f.get("stil") ?? "ilustracija"), naslov: "", uputa: null as string | null, sadrzaj: normaliziraj(vrstaNacrta, {}) } : null)
-  : await nadji(Number(Astro.params.id), await ucitajGledatelja(Astro.locals.admin!));
+  : await zadatakZaGledatelja(Number(Astro.params.id), await ucitajGledatelja(Astro.locals.admin!));
 if (!z) return new Response("Nema tog zadatka", { status: 404 });
+// Samo za čitanje (kroz zbirku): spremljena verzija preko GET-a; POST s izmjenama je 403 (odluka 14).
+if (f && "pise" in z && !z.pise) return new Response("Nemaš pravo mijenjati ovaj zadatak", { status: 403 });
 let { naslov, uputa, sadrzaj } = z;
 if (f) {
   try { sadrzaj = normaliziraj(z.vrsta, JSON.parse(String(f.get("sadrzaj") ?? "null"))); } catch { /* ostaje spremljeno */ }

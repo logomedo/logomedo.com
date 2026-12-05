@@ -1,0 +1,211 @@
+---
+// Zbirka (docs/organizacije/, S4, odluke 11, 14, 16): tko je smije vidjeti (pristup.ts, smijeVidjetiZbirku)
+// vidi popis zadataka i bilježnica i otvara ih samo za čitanje; tko smije pisati (Write/Admin) mijenja
+// naziv, opis, vidljivost i adresu, dodaje, miče i slaže stavke, briše i vraća zbirku. Ostali: 404;
+// vidi, a ne smije pisati: svaki POST 403. Adresa zbirke je jedinstvena u organizaciji.
+import AdminOkvir from "../../../../components/AdminOkvir.astro";
+import Ikona from "../../../../components/Ikona.astro";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
+import { VRSTE, jeVrsta } from "../../../../lib/zadaci/vrste";
+import {
+  ADRESA_MAX, NAZIV_MAX, NAZIV_VIDLJIVOSTI, OPIS_MAX, VIDLJIVOSTI, brojBiljeznica, brojZadataka, dodajStavke,
+  kandidatiZaZbirku, makniStavku, obrisiZbirku, posloziStavke, ucitajZbirku, urediZbirku, vratiZbirku, type Greska,
+} from "../../../../lib/org/zbirke";
+
+const g = await ucitajGledatelja(Astro.locals.admin!);
+const orgHandle = Astro.params.handle ?? "", adresa = Astro.params.zbirka ?? "";
+let z = await ucitajZbirku(orgHandle, adresa, g);
+if (!z) return new Response("Nema te zbirke", { status: 404 });
+const ovdje = `/admin/o/${z.zbirka.org_handle}/${z.zbirka.handle}`;
+
+let greska = "";
+if (Astro.request.method === "POST") {
+  if (!z.pise) return new Response("Nemaš pravo mijenjati ovu zbirku", { status: 403 });
+  const f = await Astro.request.formData();
+  const id = z.zbirka.id;
+  const akcija = String(f.get("akcija") ?? "");
+  const brojevi = (k: string) => f.getAll(k).map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  let r: { ok: true } | Greska;
+  let kamo = ovdje;
+  if (akcija === "uredi") {
+    const u = await urediZbirku(id, g, { naziv: f.get("naziv"), opis: f.get("opis"), vidljivost: f.get("vidljivost"), adresa: f.get("adresa") });
+    r = u;
+    if (u.ok) kamo = `/admin/o/${z.zbirka.org_handle}/${u.adresa}?spremljeno=1`;
+  } else if (akcija === "obrisi") {
+    r = await obrisiZbirku(id, g);
+    kamo = "/admin/zbirke?obrisana=1";
+  } else if (akcija === "vrati") r = await vratiZbirku(id, g);
+  else if (akcija === "dodaj") {
+    const [zadaci, biljeznice] = [brojevi("zadatak"), brojevi("biljeznica")];
+    const a = await dodajStavke(id, g, "zadatak", zadaci);
+    r = a.ok ? await dodajStavke(id, g, "biljeznica", biljeznice) : a;
+  } else if (akcija === "makni") r = await makniStavku(id, g, Number(f.get("stavka")));
+  else if (akcija === "poslozi") {
+    // Polja red_<stavka> = redni broj; 0 ili prazno = makni (kao u bilježnici).
+    const redovi = [...f.keys()].filter((k) => k.startsWith("red_")).map((k) => ({ s: Number(k.slice(4)), r: Number(f.get(k)) }));
+    for (const x of redovi.filter((x) => x.s > 0 && !(x.r > 0))) {
+      const m = await makniStavku(id, g, x.s);
+      if (!m.ok) return new Response(m.greska, { status: m.status });
+    }
+    r = await posloziStavke(id, g, redovi.filter((x) => x.s > 0 && x.r > 0).sort((a, b) => a.r - b.r).map((x) => x.s));
+  } else return new Response("Nepoznata radnja", { status: 400 });
+  if (r.ok) return Astro.redirect(kamo, 303);
+  if (r.status !== 400) return new Response(r.greska, { status: r.status });
+  greska = r.greska;
+  z = (await ucitajZbirku(orgHandle, adresa, g))!;
+}
+
+const { zbirka: zb, stavke, pise } = z;
+const kandidati = pise && !zb.obrisan_at ? await kandidatiZaZbirku(zb) : { zadaci: [], biljeznice: [] };
+const zadataka = stavke.filter((s) => s.vrsta === "zadatak").length;
+const biljeznica = stavke.length - zadataka;
+const iz = `?iz=${zb.org_handle}/${zb.handle}`;
+const nazivZadatka = (naslov: string, vrsta: string | null) => naslov || (vrsta && jeVrsta(vrsta) ? VRSTE[vrsta].naziv : "Zadatak");
+const poruka = Astro.url.searchParams.has("nova") ? "Zbirka je napravljena. Dodaj joj zadatke i bilježnice ispod."
+  : Astro.url.searchParams.has("spremljeno") ? "Spremljeno." : "";
+---
+<AdminOkvir naslov={zb.naziv} aktivno="zbirke">
+  <div class="naslov">
+    <div>
+      <a class="mrvice" href={`/admin/o/${zb.org_handle}`}><Ikona ime="natrag" velicina={16} /> {zb.org_ime}</a>
+      <h1>{zb.naziv}</h1>
+      <p class="podnaslov"><span class="oznaka">{NAZIV_VIDLJIVOSTI[zb.vidljivost]}</span> {brojZadataka(zadataka)}{biljeznica ? `, ${brojBiljeznica(biljeznica)}` : ""}</p>
+    </div>
+    <div class="radnje">
+      {!pise && <span class="oznaka" id="samo-citanje" title="Zadatke možeš pregledati, pustiti djetetu i preuzeti PDF">Samo za čitanje</span>}
+      {pise && !zb.obrisan_at && (
+        <form method="post" data-potvrda={`Obrisati zbirku „${zb.naziv}”? Zadaci i bilježnice ostaju; zbirku možeš vratiti u Zbirkama.`}>
+          <button class="gumb tihi opasno" name="akcija" value="obrisi" type="submit">Obriši zbirku</button>
+        </form>
+      )}
+    </div>
+  </div>
+
+  {zb.obrisan_at && (
+    <div class="obavijest obrisana">Zbirka je obrisana i nitko je osim tebe ne vidi.
+      <form method="post"><button class="gumb mali" name="akcija" value="vrati" type="submit">Vrati zbirku</button></form></div>
+  )}
+  {poruka && !greska && <p class="ploha poruka">{poruka}</p>}
+  {greska && <p class="ploha poruka greska" role="alert">{greska} Ništa nije spremljeno.</p>}
+  {zb.opis && <p class="ploha opis-zbirke">{zb.opis}</p>}
+
+  <div class:list={["raspored", { jedan: !pise }]}>
+    <section class="ploha stavke">
+      <h2>Sadržaj</h2>
+      {stavke.length ? (
+        pise ? (
+          <form method="post" id="redoslijed">
+            <input type="hidden" name="akcija" value="poslozi" />
+            <ol>
+              {stavke.map((s, i) => (
+                <li>
+                  <input type="number" name={`red_${s.id}`} value={i + 1} min="0" max="999" aria-label="Redoslijed" />
+                  {s.vrsta === "zadatak"
+                    ? <a href={`/admin/zadaci/${s.cilj_id}${iz}`}><b>{nazivZadatka(s.naslov, s.vrsta_zadatka)}</b></a>
+                    : <a href={`/admin/biljeznice/${s.cilj_id}${iz}`}><b>{s.naslov}</b></a>}
+                  <span class="oznaka">{s.vrsta === "zadatak" ? (s.vrsta_zadatka && jeVrsta(s.vrsta_zadatka) ? VRSTE[s.vrsta_zadatka].naziv : "Zadatak") : `Bilježnica · ${brojZadataka(s.zadataka ?? 0)}`}</span>
+                  <button class="gumb mali tihi opasno" form="makni" name="stavka" value={s.id} type="submit" title="Makni iz zbirke (ostaje u Zadacima ili Bilježnicama)" aria-label={`Makni ${s.naslov || "stavku"} iz zbirke`}>✕</button>
+                </li>
+              ))}
+            </ol>
+            <button class="gumb mali" type="submit">Spremi redoslijed</button>
+          </form>
+        ) : (
+          <ol>
+            {stavke.map((s) => (
+              <li>
+                {s.vrsta === "zadatak"
+                  ? <a href={`/admin/zadaci/${s.cilj_id}${iz}`}><b>{nazivZadatka(s.naslov, s.vrsta_zadatka)}</b></a>
+                  : <a href={`/admin/biljeznice/${s.cilj_id}${iz}`}><b>{s.naslov}</b></a>}
+                <span class="oznaka">{s.vrsta === "zadatak" ? (s.vrsta_zadatka && jeVrsta(s.vrsta_zadatka) ? VRSTE[s.vrsta_zadatka].naziv : "Zadatak") : `Bilježnica · ${brojZadataka(s.zadataka ?? 0)}`}</span>
+                {s.vrsta === "zadatak" && <a class="gumb mali tihi" href={`/admin/zadaci/${s.cilj_id}/dijete`} target="_blank" rel="noopener">Dijete rješava ↗</a>}
+                {s.vrsta === "biljeznica" && <a class="gumb mali tihi" href={`/admin/biljeznice/${s.cilj_id}/dijete`} target="_blank" rel="noopener">Dijete rješava ↗</a>}
+              </li>
+            ))}
+          </ol>
+        )
+      ) : <p class="blijedo">{pise ? "Zbirka je prazna. Dodaj zadatke i bilježnice desno." : "Zbirka je još prazna."}</p>}
+      {!pise && stavke.length > 0 && <p class="sitno blijedo">Otvori zadatak za pregled i PDF (kartica Ispis). Izmjene se ne spremaju.</p>}
+      {pise && <form method="post" id="makni"><input type="hidden" name="akcija" value="makni" /></form>}
+    </section>
+
+    {pise && !zb.obrisan_at && (
+      <aside class="desno">
+        <form method="post" class="ploha polja" id="dodaj">
+          <h2>Dodaj</h2>
+          <input type="hidden" name="akcija" value="dodaj" />
+          {kandidati.zadaci.length + kandidati.biljeznice.length ? (
+            <>
+              {kandidati.zadaci.length > 0 && <>
+                <label for="dodaj-zadatak">Zadatak</label>
+                <select id="dodaj-zadatak" name="zadatak">
+                  <option value="">—</option>
+                  {kandidati.zadaci.map((t) => <option value={t.id}>{nazivZadatka(t.naslov, t.vrsta)} (#{t.id})</option>)}
+                </select>
+              </>}
+              {kandidati.biljeznice.length > 0 && <>
+                <label for="dodaj-biljeznicu">Bilježnica</label>
+                <select id="dodaj-biljeznicu" name="biljeznica">
+                  <option value="">—</option>
+                  {kandidati.biljeznice.map((b) => <option value={b.id}>{b.naslov} (#{b.id})</option>)}
+                </select>
+              </>}
+              <button class="gumb" type="submit"><Ikona ime="plus" /> Dodaj na kraj</button>
+              <p class="sitno blijedo">Više zadataka odjednom dodaješ u <a href="/admin/zadaci">Gotovim zadacima</a> (kvačice, „Dodaj u zbirku”).</p>
+            </>
+          ) : <p class="sitno blijedo">Svi tvoji zadaci i bilježnice su već u ovoj zbirci.</p>}
+        </form>
+
+        <form method="post" class="ploha polja" id="postavke-zbirke">
+          <h2>Postavke</h2>
+          <input type="hidden" name="akcija" value="uredi" />
+          <label for="naziv">Naziv</label>
+          <input id="naziv" name="naziv" value={zb.naziv} maxlength={NAZIV_MAX} required />
+          <label for="opis">Opis</label>
+          <textarea id="opis" name="opis" maxlength={OPIS_MAX} rows="3">{zb.opis ?? ""}</textarea>
+          <label for="adresa">Adresa</label>
+          <div class="adresa"><span class="mono blijedo">…/{zb.org_handle}/</span><input id="adresa" name="adresa" value={zb.handle} maxlength={ADRESA_MAX} class="mono" /></div>
+          <fieldset>
+            <legend>Tko je vidi</legend>
+            {VIDLJIVOSTI.map((v) => (
+              <label class="kvacica"><input type="radio" name="vidljivost" value={v} checked={zb.vidljivost === v} /> {NAZIV_VIDLJIVOSTI[v]}
+                <span class="blijedo sitno">{v === "privatno" ? "samo članovi organizacije" : v === "prijatelji" ? "članovi i prijatelji (prijatelji stižu uskoro)" : "svi prijavljeni logopedi"}</span></label>
+            ))}
+          </fieldset>
+          <button class="gumb glavni" type="submit">Spremi</button>
+        </form>
+      </aside>
+    )}
+  </div>
+</AdminOkvir>
+
+<style>
+  .radnje { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; } .radnje form { margin: 0; }
+  .poruka { padding: 12px 16px; margin-top: 16px; }
+  .poruka.greska { background: var(--greska-blago); color: var(--greska); font-weight: 600; }
+  .obavijest.obrisana { margin-top: 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; } .obrisana form { margin: 0; }
+  .opis-zbirke { margin: 16px 0 0; padding: 14px 18px; max-width: 760px; line-height: 1.5; }
+  .raspored { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; margin-top: 20px; }
+  .raspored.jedan { grid-template-columns: minmax(0, 760px); }
+  @media (max-width: 1000px) { .raspored { grid-template-columns: 1fr; } }
+  .stavke { padding: 18px; }
+  .stavke h2, .polja h2 { margin: 0 0 10px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .stavke ol { list-style: none; margin: 0 0 12px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+  .stavke li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--rub); border-radius: 10px; flex-wrap: wrap; }
+  .stavke li > a:not(.gumb) { text-decoration: none; flex: 1; min-width: 10ch; }
+  .stavke input[type=number] { width: 56px; font: inherit; padding: 4px 6px; border: 1px solid var(--rub-jak); border-radius: 8px; background: var(--povrsina); color: var(--tinta); }
+  .desno { display: flex; flex-direction: column; gap: 16px; }
+  .polja { padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+  .polja label { margin-top: 8px; }
+  .polja input:not([type=radio]), .polja textarea, .polja select { font: inherit; padding: 8px 10px; border: 1px solid var(--rub-jak); border-radius: 10px; background: var(--povrsina); color: var(--tinta); max-width: 100%; }
+  .polja fieldset { border: 0; padding: 0; margin: 10px 0 0; display: flex; flex-direction: column; gap: 4px; }
+  .polja legend { font-weight: 600; margin-bottom: 4px; }
+  .kvacica { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-weight: 550; margin-top: 0 !important; }
+  .polja .gumb { margin-top: 12px; align-self: flex-start; }
+  .adresa { display: flex; align-items: center; gap: 4px; } .adresa input { flex: 1; min-width: 0; }
+  .sitno { font-size: .82rem; }
+</style>
+<script>
+  for (const f of document.querySelectorAll<HTMLFormElement>("form[data-potvrda]"))
+    f.addEventListener("submit", (e) => { if (!confirm(f.dataset.potvrda!)) e.preventDefault(); });
+</script>

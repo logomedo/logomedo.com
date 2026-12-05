@@ -3,7 +3,8 @@
 import { env } from "cloudflare:workers";
 import { adminEmails } from "../admin/sesija";
 import { naredbeOsobneOrg, osigurajOsobnuOrg, osobnaOrgId } from "../org/osobna";
-import { filtarCitanja, filtarPisanja, uvjetOrg, type Gledatelj } from "../org/pristup";
+import { filtarCitanja, filtarPisanja, smijePisati, smijeVidjetiSadrzaj, uvjetOrg, type Gledatelj } from "../org/pristup";
+import { zbirkeStavke } from "../org/baza";
 import { brojSlogova, izvediRimu } from "./rima";
 import type { RijecGlasova } from "./listic-glas";
 import { imaOkvir, normalizirajOkvir, type Okvir } from "../okviri";
@@ -130,10 +131,35 @@ export async function popis(g: Gledatelj): Promise<ZadatakRed[]> {
 export async function zadatak(id: number, g: Gledatelj): Promise<Zadatak | null> {
   const z = await DB().prepare(`${SQL_ZADATAK} WHERE z.id = ?1 AND z.obrisan_at IS NULL AND ${uvjetOrg("z.org_id", "?2")}`)
     .bind(id, filtarCitanja(g)).first<ZadatakRed>();
-  if (!z) return null;
+  return z ? sAktivnomVerzijom(z) : null;
+}
+
+async function sAktivnomVerzijom(z: ZadatakRed): Promise<Zadatak> {
   const v = await DB().prepare("SELECT sadrzaj FROM zadatak_verzije WHERE zadatak_id = ? AND verzija = ?")
-    .bind(id, z.aktivna_verzija).first<{ sadrzaj: string }>();
+    .bind(z.id, z.aktivna_verzija).first<{ sadrzaj: string }>();
   return { ...z, sadrzaj: normaliziraj(z.vrsta, JSON.parse(v?.sadrzaj ?? "{}")), okvir: normalizirajOkvir(z.okvir) };
+}
+
+export interface ZadatakGledatelja extends Zadatak {
+  /** Smije spremati (Write/Admin organizacije, superadmin); inače urednik je samo za čitanje. */
+  pise: boolean;
+  /** Vidi ga samo kroz zbirku (nije član organizacije vlasnika); `autor` je tada prazan (bez e-maila). */
+  krozZbirku: boolean;
+}
+
+/**
+ * Zadatak za admin stranice (urednik, „Dijete rješava”, spremanje): član organizacije kao `zadatak`, a
+ * uz to i gledatelj koji ga vidi kroz zbirku (docs/organizacije/, S4, pristup.ts `smijeVidjetiSadrzaj`),
+ * samo za čitanje. `/api/v1` i dalje ide kroz `zadatak` (odluka 1).
+ */
+export async function zadatakZaGledatelja(id: number, g: Gledatelj): Promise<ZadatakGledatelja | null> {
+  const z = await zadatak(id, g);
+  if (z) return { ...z, pise: smijePisati(g, z), krozZbirku: false };
+  if (g.superadmin || !Number.isInteger(id)) return null;
+  const r = await DB().prepare(`${SQL_ZADATAK} JOIN organizacije o ON o.id = z.org_id WHERE z.id = ?1 AND z.obrisan_at IS NULL AND o.obrisan_at IS NULL`)
+    .bind(id).first<ZadatakRed>();
+  if (!r || !smijeVidjetiSadrzaj(g, r, await zbirkeStavke("zadatak", id))) return null;
+  return { ...(await sAktivnomVerzijom({ ...r, autor: "" })), pise: false, krozZbirku: true };
 }
 
 /**

@@ -28,16 +28,23 @@ export async function ucitajGledatelja(
   );
 }
 
-/** Zbirke (s vidljivošću i stanjem organizacije) u kojima je zadatak ili bilježnica. */
+/**
+ * Zbirke (s vidljivošću i stanjem organizacije) u kojima je zadatak ili bilježnica. Zadatak je u zbirci
+ * i kad je u bilježnici koja je u zbirci (odluka 402): bilježnica se čita sa svojim zadacima.
+ */
 export async function zbirkeStavke(
   vrsta: "zadatak" | "biljeznica",
   id: number,
   db: D1Database = env.DB,
 ): Promise<ZbirkaPristup[]> {
-  const stupac = vrsta === "zadatak" ? "s.zadatak_id" : "s.biljeznica_id";
+  const kroz = vrsta === "zadatak"
+    // Kroz bilježnicu samo zadatak iste organizacije kao zbirka: tuđi zadatak u bilježnici se tako ne otvara.
+    ? `s.zadatak_id = ?1 OR (s.biljeznica_id IN (SELECT biljeznica_id FROM biljeznica_zadaci WHERE zadatak_id = ?1)
+         AND z.org_id = (SELECT org_id FROM zadaci WHERE id = ?1))`
+    : `s.biljeznica_id = ?1`;
   return (await db.prepare(
-    `SELECT z.org_id, z.vidljivost, z.obrisan_at, o.obrisan_at AS org_obrisan_at
+    `SELECT DISTINCT z.id, z.org_id, z.vidljivost, z.obrisan_at, o.obrisan_at AS org_obrisan_at
      FROM zbirka_stavke s JOIN zbirke z ON z.id = s.zbirka_id JOIN organizacije o ON o.id = z.org_id
-     WHERE ${stupac} = ?`,
+     WHERE ${kroz}`,
   ).bind(id).all<ZbirkaPristup>()).results;
 }
