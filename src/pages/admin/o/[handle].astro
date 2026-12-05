@@ -9,6 +9,7 @@ import { ucitajProfil } from "../../../lib/org/profil";
 import { jePrivremeniHandle } from "../../../lib/org/handle";
 import { brojBiljeznica, brojZadataka, NAZIV_VIDLJIVOSTI } from "../../../lib/org/zbirke";
 import { stanjePrijateljstva, vlasnikProfila, type StanjePrijateljstva } from "../../../lib/org/prijatelji";
+import { NAZIV_ULOGE, PORUKA_MAX, stanjePristupa, ucitajClanove, type StanjePristupa } from "../../../lib/org/clanovi";
 
 const g = await ucitajGledatelja(Astro.locals.admin!);
 const p = await ucitajProfil(Astro.params.handle ?? "", g);
@@ -21,8 +22,11 @@ const prijatelj: StanjePrijateljstva | null = vlasnik != null && g.korisnikId !=
   ? await stanjePrijateljstva(g.korisnikId, vlasnik) : null;
 const natrag = `/admin/o/${p.handle}`;
 const datum = (t: string) => t.slice(0, 10).split("-").reverse().join(". ") + ".";
-// Mjesto za S6 (zahtjev za pristup); dok ne postoji, ostaje skriveno.
-const PRISTUP = false;
+// Zahtjev za pristup (S6): tko vidi profil, a nije član; superadmin nije član tuđih (odluka 12), pa ga nema.
+const pristup: StanjePristupa | null = !p.uloga && !g.superadmin && g.korisnikId != null ? await stanjePristupa(g, p.orgId) : null;
+// Admin vidi broj otvorenih zahtjeva uz poveznicu na članove.
+const zahtjeva = p.upravlja ? (await ucitajClanove(p.handle, g))?.zahtjevi.length ?? 0 : 0;
+const clanovi = `/admin/o/${p.handle}/clanovi`;
 ---
 <AdminOkvir naslov={p.ime} aktivno="profil">
   <div class="naslov">
@@ -49,7 +53,17 @@ const PRISTUP = false;
           {prijatelj.vrsta === "odbijen" && <span class="blijedo sitno">Zahtjev nije prihvaćen; novi možeš poslati od {datum(prijatelj.ponovoOd)}</span>}
         </form>
       )}
-      {!p.moj && PRISTUP && <button class="gumb tihi" type="button" disabled>Zatraži pristup</button>}
+      {pristup?.vrsta === "ceka" && (
+        <form method="post" action={clanovi} class="prijatelj">
+          <input type="hidden" name="natrag" value={natrag} /><input type="hidden" name="id" value={pristup.id} />
+          <span class="blijedo sitno">Pristup zatražen</span>
+          <button class="gumb tihi" name="akcija" value="povuci" type="submit">Povuci</button>
+        </form>
+      )}
+      {pristup?.vrsta === "odbijen" && <span class="blijedo sitno">Pristup nije odobren; novi zahtjev možeš poslati od {datum(pristup.ponovoOd)}</span>}
+      {(p.uloga || g.superadmin) && (
+        <a class="gumb tihi" href={clanovi}><Ikona ime="korisnici" /> Članovi{zahtjeva > 0 && <span class="broj-zahtjeva">{zahtjeva}</span>}</a>
+      )}
       {p.moj && <a class="gumb tihi" href="/admin/postavke#javni-profil"><Ikona ime="postavke" /> Uredi profil</a>}
       <a class="gumb tihi" href="/admin/o"><Ikona ime="trazi" /> Traži logopede</a>
     </div>
@@ -60,7 +74,23 @@ const PRISTUP = false;
       Drugi logopedi ga nađu tek kad u <a href="/admin/postavke#javni-profil">Postavkama</a>{privremeni ? " izabereš ime profila i" : ""} uključiš „Javni profil”.</div>
   )}
 
+  {p.uloga && !p.moj && <p class="obavijest">Član si ove organizacije ({NAZIV_ULOGE[p.uloga]}).</p>}
+
   {p.opis && <p class="ploha opis-profila">{p.opis}</p>}
+
+  {pristup?.vrsta === "nista" && (
+    <details class="ploha zatrazi" id="zatrazi">
+      <summary class="gumb tihi">Zatraži pristup</summary>
+      <form method="post" action={clanovi}>
+        <input type="hidden" name="natrag" value={natrag} />
+        <p class="opis">Član vidi sve zbirke, zadatke i bilježnice organizacije, i one privatne. Ulogu bira {p.osobna ? p.ime : "Admin"}.</p>
+        <label>Poruka (nije obavezna)
+          <textarea name="poruka" rows="3" maxlength={PORUKA_MAX} placeholder="Npr. tko si i zašto tražiš pristup"></textarea>
+        </label>
+        <button class="gumb" name="akcija" value="zatrazi" type="submit">Pošalji zahtjev</button>
+      </form>
+    </details>
+  )}
 
   <section class="ploha zbirke" id="zbirke">
     <h2>Zbirke <span class="broj">{p.zbirke.length}</span></h2>
@@ -91,4 +121,11 @@ const PRISTUP = false;
   .zbirke li a { text-decoration: none; } .zbirke li a:hover { text-decoration: underline; }
   .opis { display: block; margin-top: 4px; color: var(--blijedo); font-size: .88rem; line-height: 1.45; }
   .obavijest { margin-top: 16px; max-width: 640px; }
+  .broj-zahtjeva { margin-left: 6px; padding: 0 7px; border-radius: 999px; background: var(--med); color: var(--med-tekst); font-size: .8rem; }
+  .zatrazi { margin-top: 20px; max-width: 640px; padding: 12px 20px; }
+  .zatrazi summary { list-style: none; cursor: pointer; display: inline-flex; }
+  .zatrazi summary::-webkit-details-marker { display: none; }
+  .zatrazi form { display: grid; gap: 10px; margin-top: 12px; }
+  .zatrazi label { display: grid; gap: 4px; font-size: .92rem; }
+  .zatrazi textarea { width: 100%; font: inherit; }
 </style>

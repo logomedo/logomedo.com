@@ -4,6 +4,8 @@
 // Nad svim migracijama, bez mreže. Fixturei samo `primjer.test`.
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { napraviD1 } from "../test/d1.ts";
 import { env } from "../test/cloudflare-workers.ts";
 import { naredbeOsobneOrg, osobnaOrgId } from "./osobna.ts";
@@ -14,7 +16,7 @@ import { dodajStavke, stvoriZbirku, ucitajZbirku, urediZbirku } from "./zbirke.t
 import {
   brojZahtjevaPristupa, mojeOrganizacije, odluci, orgSaZahtjevima, PORUKA_MAX, povuciZahtjev, promijeniUlogu,
   stanjePristupa, ucitajClanove, ukloniClana, zatraziPristup,
-} from "./clanstva.ts";
+} from "./clanovi.ts";
 import { ODBIJENO_DANA } from "./prijatelji.ts";
 import * as zadaci from "../zadaci/baza.ts";
 import * as biljeznice from "../biljeznice.ts";
@@ -246,4 +248,21 @@ test("stranica članova: članovi se vide bez e-maila, zahtjeve vidi samo Admin"
   assert.equal(await ucitajClanove("ana-c", await g(cvita), db()), null);
   assert.ok(await ucitajClanove("ana-c", await gSa(), db()));
   assert.equal(await ucitajClanove("nema", await g(ana), db()), null);
+});
+
+// ---- Rute (.astro): pravilo samo kroz knjižnicu, stranac 404, ne-Admin 403 ----
+
+const SRC = join(import.meta.dirname, "..", "..");
+test("rute S6: gledatelj iz sesije, bez vlastitog pravila; 404 i 403 iz knjižnice", () => {
+  const procitaj = (r: string) => readFileSync(join(SRC, "pages", r), "utf8");
+  for (const r of ["admin/o/[handle]/clanovi.astro", "admin/o/[handle].astro", "admin/zbirke/index.astro", "admin/zadaci/index.astro"]) {
+    const s = procitaj(r);
+    assert.ok(s.includes("ucitajGledatelja("), r);
+    assert.ok(!/INSERT|UPDATE|DELETE|clanstva\s+(c|WHERE)/.test(s), r);
+  }
+  const c = procitaj("admin/o/[handle]/clanovi.astro");
+  assert.ok(c.includes('if (!c) return new Response("Nema te organizacije", { status: 404 })'));
+  assert.ok(c.includes("if (r.status === 403) return new Response(r.greska, { status: 403 })"));
+  // Natrag samo na profil iste organizacije (bez otvorenog preusmjerenja).
+  assert.ok(c.includes("natrag === `/admin/o/${handle}`"));
 });

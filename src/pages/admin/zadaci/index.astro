@@ -5,6 +5,7 @@ import { nazivPodrucja, obrisani as sviObrisani, obrisiVise, podrucja as svaPodr
 import { VRSTE } from "../../../lib/zadaci/vrste";
 import { ucitajGledatelja } from "../../../lib/org/baza";
 import { dodajStavke, zbirkeZaDodavanje } from "../../../lib/org/zbirke";
+import { mojeOrganizacije, NAZIV_ULOGE } from "../../../lib/org/clanovi";
 
 // Vidi zadatke organizacija u kojima je član, briše i vraća gdje smije pisati (docs/organizacije/);
 // superadmin sve, s autorom.
@@ -24,7 +25,10 @@ if (Astro.request.method === "POST") {
   return Astro.redirect("/admin/zadaci", 303);
 }
 
-const [zadaci, podrucja, obrisani, zbirke] = await Promise.all([popis(g), svaPodrucja(), sviObrisani(g), zbirkeZaDodavanje(g)]);
+const [svi, podrucja, obrisani, zbirke, organizacije] = await Promise.all([popis(g), svaPodrucja(), sviObrisani(g), zbirkeZaDodavanje(g), mojeOrganizacije(g)]);
+// Filtar po organizaciji (docs/organizacije/, S6): samo kad je gledatelj član više organizacija; `?org=<handle>`.
+const odabrana = organizacije.length > 1 ? organizacije.find((o) => o.handle === Astro.url.searchParams.get("org")) ?? null : null;
+const zadaci = odabrana ? svi.filter((z) => z.org_id === odabrana.id) : svi;
 const uZbirku = Astro.url.searchParams.get("u_zbirku");
 const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id, naziv: nazivPodrucja(podrucja, id), zadaci: zadaci.filter((z) => z.podrucje_id === id) }));
 ---
@@ -36,6 +40,16 @@ const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id
     </div>
     <a class="gumb glavni mali" href="/admin/predlosci">Novi zadatak</a>
   </div>
+
+  {organizacije.length > 1 && (
+    <nav class="org-filtar" aria-label="Organizacija">
+      <a href="/admin/zadaci" class:list={["gumb mali", { tihi: odabrana }]}>Svi</a>
+      {organizacije.map((o) => (
+        <a href={`/admin/zadaci?org=${o.handle}`} class:list={["gumb mali", { tihi: odabrana?.id !== o.id }]}
+          title={o.moja ? "Moji zadaci" : `Uloga: ${NAZIV_ULOGE[o.uloga]}`}>{o.moja ? "Moji" : o.ime}</a>
+      ))}
+    </nav>
+  )}
 
   {uZbirku !== null && <p class="ploha poruka">{Number(uZbirku) ? `U zbirku dodano: ${uZbirku}.` : "Odabrani zadaci su već u toj zbirci."}</p>}
 
@@ -172,4 +186,5 @@ const skupine = [...new Set(zadaci.map((z) => z.podrucje_id))].map((id) => ({ id
   .poruka { padding: 10px 14px; margin: 12px 0 0; }
   .obrisani summary { cursor: pointer; }
   td a { text-decoration: none; } td a:hover { text-decoration: underline; }
+  .org-filtar { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 </style>

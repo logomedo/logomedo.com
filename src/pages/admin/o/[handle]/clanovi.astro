@@ -1,0 +1,146 @@
+---
+// Članovi organizacije (docs/organizacije/, S6, odluke 5, 8, 11, 600+). Vide ih članovi i superadmin (ostali 404);
+// Admin odobrava i odbija zahtjeve (s ulogom, zadano Čita), mijenja uloge i uklanja članove; svaki član može
+// otići. Ovdje su i radnje s profila (zatraži, povuci; `natrag` = profil), kao /admin/prijatelji u S5.
+// Pravila (zadnji Admin, vlasnik osobne) su u src/lib/org/clanstva.ts. E-mail se ne prikazuje.
+import AdminOkvir from "../../../../components/AdminOkvir.astro";
+import { kad } from "../../../../lib/katalog";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
+import {
+  NAZIV_ULOGE, ULOGE, odluci, orgPoHandleu, povuciZahtjev, promijeniUlogu, ucitajClanove, ukloniClana, zatraziPristup,
+  type Ishod,
+} from "../../../../lib/org/clanovi";
+import type { UlogaOrg } from "../../../../lib/org/pristup";
+
+const admin = Astro.locals.admin!;
+const g = await ucitajGledatelja(admin);
+const handle = Astro.params.handle ?? "";
+const ovdje = `/admin/o/${handle}/clanovi`;
+let greska = "";
+
+if (Astro.request.method === "POST") {
+  const f = await Astro.request.formData();
+  const akcija = String(f.get("akcija") ?? "");
+  const orgId = (await orgPoHandleu(handle)) ?? 0;
+  const id = Number(f.get("id"));
+  const korisnik = Number(f.get("korisnik"));
+  const uloga = String(f.get("uloga") ?? "read") as UlogaOrg;
+  const r: Ishod | null = akcija === "zatrazi" ? await zatraziPristup(g, orgId, f.get("poruka"))
+    : akcija === "povuci" ? await povuciZahtjev(g.korisnikId, id)
+    : akcija === "odobri" || akcija === "odbij" ? await odluci(g, id, akcija, uloga)
+    : akcija === "uloga" ? await promijeniUlogu(g, orgId, korisnik, uloga)
+    : akcija === "ukloni" ? await ukloniClana(g, orgId, korisnik)
+    : null;
+  if (!r) return new Response("Nepoznata radnja", { status: 400 });
+  if (r.ok) {
+    // Natrag samo na profil iste organizacije; tko je otišao iz organizacije, ide na svoje zbirke.
+    const natrag = String(f.get("natrag") ?? "");
+    const sam = akcija === "ukloni" && korisnik === g.korisnikId;
+    return Astro.redirect(natrag === `/admin/o/${handle}` ? natrag : sam ? "/admin/zbirke" : ovdje, 303);
+  }
+  if (r.status === 404) return new Response(r.greska, { status: 404 });
+  if (r.status === 403) return new Response(r.greska, { status: 403 });
+  greska = r.greska;
+  // Greška zahtjeva s profila (npr. preduga poruka, rok): nečlan nema ovu stranicu, pa poruka ide kao odgovor.
+  if (akcija === "zatrazi") return new Response(greska, { status: r.status, headers: { "content-type": "text/plain; charset=utf-8" } });
+}
+
+const c = await ucitajClanove(handle, g);
+if (!c) return new Response("Nema te organizacije", { status: 404 });
+const profil = (h: string) => `/admin/o/${h}`;
+---
+<AdminOkvir naslov={`Članovi · ${c.ime}`} aktivno="profil">
+  <nav class="mrvice"><a href={profil(c.handle)}>{c.ime}</a> / Članovi</nav>
+  <div class="naslov">
+    <div>
+      <h1>Članovi</h1>
+      <p class="podnaslov">Članovi vide sve zbirke, zadatke i bilježnice organizacije. „Čita” samo gleda, „Uređuje” i mijenja,
+        „Admin” još i prima članove.</p>
+    </div>
+  </div>
+
+  {greska && <p class="ploha poruka greska">{greska}</p>}
+
+  {c.upravlja && c.zahtjevi.length > 0 && (
+    <section class="ploha skupina" id="zahtjevi">
+      <h2>Zahtjevi za pristup <span class="broj">{c.zahtjevi.length}</span></h2>
+      <ul>
+        {c.zahtjevi.map((z) => (
+          <li>
+            <span><b>{z.ime}</b> {!z.privremeni && <span class="blijedo mono sitno">@{z.handle}</span>}
+              <span class="blijedo sitno">· {kad(z.kad)}</span>
+              {z.poruka && <span class="poruka-zahtjeva">{z.poruka}</span>}</span>
+            <form method="post" class="gumbi">
+              <input type="hidden" name="id" value={z.id} />
+              <select name="uloga" aria-label="Uloga">
+                {ULOGE.map((u) => <option value={u} selected={u === "read"}>{NAZIV_ULOGE[u]}</option>)}
+              </select>
+              <button class="gumb mali" name="akcija" value="odobri" type="submit">Odobri</button>
+              <button class="gumb mali tihi" name="akcija" value="odbij" type="submit">Odbij</button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )}
+
+  <section class="ploha skupina" id="clanovi">
+    <h2>Članovi <span class="broj">{c.clanovi.length}</span></h2>
+    <ul>
+      {c.clanovi.map((m) => {
+        const ja = m.korisnikId === g.korisnikId;
+        return (
+          <li>
+            <span>{m.privremeni ? <b>{m.ime}</b> : <a href={profil(m.handle)}><b>{m.ime}</b></a>}
+              {!m.privremeni && <span class="blijedo mono sitno"> @{m.handle}</span>}
+              {ja && <span class="blijedo sitno"> (ti)</span>}
+              {!m.aktivan && <span class="blijedo sitno"> · neaktivan</span>}
+              {m.vlasnik && <span class="blijedo sitno"> · vlasnik</span>}</span>
+            <span class="gumbi">
+              {c.upravlja && !m.vlasnik ? (
+                <form method="post" class="gumbi">
+                  <input type="hidden" name="korisnik" value={m.korisnikId} />
+                  <select name="uloga" aria-label="Uloga">
+                    {ULOGE.map((u) => <option value={u} selected={u === m.uloga}>{NAZIV_ULOGE[u]}</option>)}
+                  </select>
+                  <button class="gumb mali tihi" name="akcija" value="uloga" type="submit">Spremi</button>
+                  <button class="gumb mali tihi" name="akcija" value="ukloni" type="submit">{ja ? "Napusti" : "Ukloni"}</button>
+                </form>
+              ) : (
+                <>
+                  <span class="oznaka">{NAZIV_ULOGE[m.uloga]}</span>
+                  {ja && !m.vlasnik && (
+                    <form method="post" class="gumbi">
+                      <input type="hidden" name="korisnik" value={m.korisnikId} />
+                      <button class="gumb mali tihi" name="akcija" value="ukloni" type="submit">Napusti</button>
+                    </form>
+                  )}
+                </>
+              )}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
+    {c.upravlja && c.osobna && c.clanovi.length === 1 && (
+      <p class="opis">Drugi logopedi pristup traže s tvog profila („Zatraži pristup”); zahtjev se pojavi ovdje.</p>
+    )}
+  </section>
+</AdminOkvir>
+
+<style>
+  .mrvice { font-size: .88rem; color: var(--blijedo); margin-bottom: 8px; }
+  .mrvice a { color: inherit; }
+  .skupina { margin-top: 20px; max-width: 720px; padding: 20px; }
+  .skupina h2 { margin: 0 0 8px; font-family: var(--font-slova); font-weight: 600; font-size: 1.15rem; }
+  .skupina .broj { color: var(--blijedo); font-weight: 400; }
+  .skupina ul { list-style: none; margin: 0; padding: 0; }
+  .skupina li { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 0; }
+  .skupina li + li { border-top: 1px solid var(--rub); }
+  .skupina li a { text-decoration: none; } .skupina li a:hover { text-decoration: underline; }
+  .gumbi { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 0; }
+  .poruka-zahtjeva { display: block; margin-top: 4px; white-space: pre-line; font-size: .9rem; line-height: 1.45; }
+  .opis { color: var(--blijedo); font-size: .92rem; margin: 12px 0 0; }
+  .poruka { margin-top: 16px; max-width: 720px; padding: 12px 16px; }
+  .poruka.greska { color: var(--greska); }
+</style>

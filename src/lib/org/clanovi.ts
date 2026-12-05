@@ -324,3 +324,8 @@ export async function mojeOrganizacije(g: Gledatelj, db: D1Database = env.DB): P
     osobna: r.osobna_korisnik_id != null, moja: r.osobna_korisnik_id === g.korisnikId,
   }));
 }
+
+/** Id organizacije po handleu (za radnje s profila), ili null. Pravo provjeravaju same radnje. */
+export async function orgPoHandleu(handle: string, db: D1Database = env.DB): Promise<number | null> {
+  return (await db.prepare("SELECT id FROM organizacije WHERE handle = ?").bind(handle.trim().toLowerCase()).first<number>("id")) ?? null;
+}

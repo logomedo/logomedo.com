@@ -6,6 +6,7 @@ import Ikona from "../../../components/Ikona.astro";
 import { kad } from "../../../lib/katalog";
 import { autorIOrg } from "../../../lib/zadaci/baza";
 import { ucitajGledatelja } from "../../../lib/org/baza";
+import { mojeOrganizacije } from "../../../lib/org/clanovi";
 import { brojBiljeznica, brojZadataka, mojeZbirke, NAZIV_MAX, NAZIV_VIDLJIVOSTI, OPIS_MAX, stvoriZbirku, VIDLJIVOSTI, vratiZbirku } from "../../../lib/org/zbirke";
 
 const admin = Astro.locals.admin!;
@@ -17,10 +18,12 @@ if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
   if (f.get("akcija") === "nova") {
     Object.assign(unos, { naziv: String(f.get("naziv") ?? ""), opis: String(f.get("opis") ?? ""), vidljivost: String(f.get("vidljivost") ?? "") });
-    // Zbirka ide u osobnu organizaciju (izbor organizacije u S8); superadmin bez retka ga dobiva ovdje.
+    // Zbirka ide u osobnu organizaciju, ili u izabranu gdje gledatelj uređuje (S6; pravo provjerava stvoriZbirku).
+    // Superadmin bez retka ga dobiva ovdje.
     const { autorId, orgId } = await autorIOrg(admin.email);
     g = await ucitajGledatelja({ uloga: admin.uloga, korisnikId: admin.korisnikId ?? autorId });
-    const r = await stvoriZbirku(g, orgId, unos);
+    const izabrana = Number(f.get("org"));
+    const r = await stvoriZbirku(g, Number.isInteger(izabrana) && izabrana > 0 ? izabrana : orgId, unos);
     if (r.ok) return Astro.redirect(`/admin/o/${r.orgHandle}/${r.adresa}?nova=1`, 303);
     if (r.status !== 400) return new Response(r.greska, { status: r.status });
     greska = r.greska;
@@ -32,6 +35,8 @@ if (Astro.request.method === "POST") {
 }
 
 const { zbirke, obrisane } = await mojeZbirke(g);
+// Organizacije u kojima gledatelj uređuje (S6): izbor za novu zbirku samo kad ih je više.
+const uredujem = (await mojeOrganizacije(g)).filter((o) => o.uloga !== "read");
 const obrisana = Astro.url.searchParams.has("obrisana");
 ---
 <AdminOkvir naslov="Zbirke" aktivno="zbirke">
@@ -87,6 +92,12 @@ const obrisana = Astro.url.searchParams.has("obrisana");
       <input id="naziv" name="naziv" value={unos.naziv} maxlength={NAZIV_MAX} required placeholder="npr. Glas R na početku riječi" />
       <label for="opis">Opis <span class="blijedo">(nije obavezno)</span></label>
       <textarea id="opis" name="opis" maxlength={OPIS_MAX} rows="3">{unos.opis}</textarea>
+      {uredujem.length > 1 && <>
+        <label for="org">Organizacija</label>
+        <select id="org" name="org">
+          {uredujem.map((o) => <option value={o.id}>{o.moja ? "Moja (osobna)" : o.ime}</option>)}
+        </select>
+      </>}
       <fieldset>
         <legend>Tko je vidi</legend>
         {VIDLJIVOSTI.map((v) => (

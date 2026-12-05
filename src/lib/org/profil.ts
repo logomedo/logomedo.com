@@ -5,7 +5,7 @@
 // E-mail se ovdje nikad ne čita ni ne vraća.
 import { env } from "cloudflare:workers";
 import { jePrivremeniHandle, normalizirajHandle, provjeriHandle } from "./handle.ts";
-import { smijeUpravljati, smijeVidjetiProfil, smijeVidjetiZbirku, type Gledatelj, type Vidljivost } from "./pristup.ts";
+import { smijeUpravljati, smijeVidjetiProfil, smijeVidjetiZbirku, ulogaUOrg, type Gledatelj, type UlogaOrg, type Vidljivost } from "./pristup.ts";
 
 export const OPIS_MAX = 280;
 /** Najviše rezultata traženja (S3 paket). */
@@ -104,8 +104,12 @@ export interface Profil {
   opis: string;
   osobna: boolean;
   javni: boolean;
-  /** Gledatelj je Admin organizacije (svoj profil): vidi poveznicu na Postavke. */
+  /** Svoj profil (vlasnik osobne; za dodatnu Admin): vidi poveznicu na Postavke. Admin tuđe osobne nije „moj” (S6). */
   moj: boolean;
+  /** Gledateljeva uloga u organizaciji (S6), null = nije član (superadmin nije član, odluka 12). */
+  uloga: UlogaOrg | null;
+  /** Admin organizacije (članovi, zahtjevi); superadmin ne, on upravlja preko stranice članova izravno. */
+  upravlja: boolean;
   /** Samo zbirke koje gledatelj smije vidjeti, s brojem zadataka (S4). */
   zbirke: ZbirkaNaProfilu[];
 }
@@ -143,7 +147,9 @@ export async function ucitajProfil(ulaz: string, g: Gledatelj, db: D1Database = 
     .map(({ id, handle, naziv, opis, vidljivost, zadataka, biljeznica }) => ({ id, handle, naziv, opis, vidljivost, zadataka, biljeznica }));
   return {
     orgId: o.id, handle: o.handle, ime: (o.naziv ?? o.ime ?? "").trim() || o.handle, opis: o.opis ?? "",
-    osobna, javni, moj: !g.superadmin && smijeUpravljati(g, o.id), zbirke,
+    osobna, javni, zbirke,
+    moj: osobna ? o.osobna_korisnik_id === g.korisnikId : !g.superadmin && smijeUpravljati(g, o.id),
+    uloga: ulogaUOrg(g, o.id), upravlja: !g.superadmin && smijeUpravljati(g, o.id),
   };
 }
 

@@ -1,10 +1,14 @@
 ---
 // „Moj profil” u traci (docs/organizacije/, S3): preusmjerenje na /admin/o/<handle> osobne organizacije.
 // `ja` je rezervirano ime (handle.ts), pa ne sudara s nečijim handleom. Superadmin bez retka ga dobiva ovdje.
+// S6: dok čekaju zahtjevi za pristup (broj u traci), vodi na članove organizacije u kojoj čekaju.
 import { autorIOrg } from "../../../lib/zadaci/baza";
 import { mojProfil } from "../../../lib/org/profil";
+import { orgSaZahtjevima } from "../../../lib/org/clanovi";
 
 const { autorId } = await autorIOrg(Astro.locals.admin!.email);
+const zahtjevi = await orgSaZahtjevima(autorId);
+if (zahtjevi) return Astro.redirect(`/admin/o/${zahtjevi}/clanovi#zahtjevi`, 302);
 const p = await mojProfil(autorId);
 return Astro.redirect(p ? `/admin/o/${p.handle}` : "/admin/postavke#javni-profil", 302);
 ---
