@@ -8,6 +8,7 @@ import { uskladiJavno } from "./generiranje";
 import { zazvoni } from "./runner-zvono";
 import { batchSKvotom, NAPLATA, type Kolicina } from "./kvota";
 import { jeVrativo, type StavkaPrikaz } from "./aktivnost-prikaz";
+import { filtarCitanja, filtarPisanja, uvjetOrg, type Gledatelj } from "./org/pristup";
 
 export type Tablica = "rijeci" | "slike" | "generiranja" | "biljeznice" | "korisnici" | "pozivi";
 
@@ -141,11 +142,14 @@ type Snimak = Record<string, unknown>;
  * Primijeni snimak cijele grupe zapisa: `ponisti` = stanje prije (od zadnjeg prema prvom),
  * `vrati` = stanje poslije (redom). Sve u jednoj transakciji; nastaje nova grupa zapisa.
  * `samo` kao u popis(): uz e-mail cijela grupa mora biti njegova i bez administracije, inače
- * `zabranjeno` (403) prije bilo kakve izmjene.
+ * `zabranjeno` (403) prije bilo kakve izmjene. Uz to (docs/organizacije/, S2) gledatelj mora smjeti
+ * pisati u svaku bilježnicu grupe, a vraćeni zadaci prolaze isti uvjet kao biljeznice.spremi():
+ * iz organizacije u kojoj smije čitati ili su već u bilježnici.
  */
-export async function vrati(zapisId: number, smjer: Smjer, tko: string, samo: string | null):
+export async function vrati(zapisId: number, smjer: Smjer, tko: string, samo: string | null, g: Gledatelj):
   Promise<{ ok: true; promjena: number; grupa: string } | { ok: false; greska: string; zabranjeno?: true }> {
   const db = env.DB;
+  const pisanje = filtarPisanja(g), citanje = filtarCitanja(g);
   const izvor = await db.prepare(
     `SELECT a.grupa, (?2 IS NULL OR NOT EXISTS (SELECT 1 FROM aktivnost g WHERE g.grupa = a.grupa
        AND (g.tko IS NOT ?2 OR g.tablica IN (${SQL_ADMINISTRACIJA})))) AS smije
@@ -153,6 +157,12 @@ export async function vrati(zapisId: number, smjer: Smjer, tko: string, samo: st
   ).bind(zapisId, samo).first<{ grupa: string; smije: number }>();
   if (!izvor) return { ok: false, greska: "Nema tog zapisa." };
   if (!izvor.smije) return { ok: false, greska: "Nemaš pristup tom zapisu.", zabranjeno: true };
+  // Bilježnica grupe koja još postoji mora biti u organizaciji gdje gledatelj smije pisati.
+  const tudja = await db.prepare(
+    `SELECT 1 FROM aktivnost a JOIN biljeznice b ON b.id = a.redak_id
+     WHERE a.grupa = ?1 AND a.tablica = 'biljeznice' AND NOT COALESCE(${uvjetOrg("b.org_id", "?2")}, 0) LIMIT 1`,
+  ).bind(izvor.grupa, pisanje).first();
+  if (tudja) return { ok: false, greska: "Nemaš pristup tom zapisu.", zabranjeno: true };
   let { results: redovi } = await db.prepare(
     `SELECT id, tablica, redak_id, prije, poslije FROM aktivnost WHERE grupa = ? ORDER BY id ${smjer === "ponisti" ? "DESC" : "ASC"}`,
   ).bind(izvor.grupa).all<Redak>();
@@ -166,6 +176,12 @@ export async function vrati(zapisId: number, smjer: Smjer, tko: string, samo: st
   redovi = redovi.filter((r) => jeVrativo(r.tablica));
   const naredbe: (D1PreparedStatement | typeof NAPLATA)[] = [];
   const slike: number[] = [];
+  // Zadaci koji su sada u bilježnicama grupe (prije DELETE-a u istoj transakciji).
+  const bili = new Map<number, number[]>();
+  for (const id of new Set(redovi.filter((r) => r.tablica === "biljeznice").map((r) => r.redak_id))) {
+    bili.set(id, (await db.prepare("SELECT zadatak_id FROM biljeznica_zadaci WHERE biljeznica_id = ?").bind(id)
+      .all<{ zadatak_id: number }>()).results.map((x) => x.zadatak_id));
+  }
   for (const r of redovi.filter((r) => r.tablica !== "generiranja")) {
     const s = cilj(r);
     if (r.tablica === "slike") {
@@ -203,8 +219,9 @@ export async function vrati(zapisId: number, smjer: Smjer, tko: string, samo: st
         db.prepare("DELETE FROM biljeznica_zadaci WHERE biljeznica_id = ?").bind(r.redak_id),
         db.prepare(
           `INSERT OR IGNORE INTO biljeznica_zadaci (biljeznica_id, zadatak_id, redoslijed)
-           SELECT ?1, value, key FROM json_each(?2, '$.zadaci') WHERE value IN (SELECT id FROM zadaci)`,
-        ).bind(r.redak_id, JSON.stringify(s)),
+           SELECT ?1, value, key FROM json_each(?2, '$.zadaci')
+           WHERE value IN (SELECT id FROM zadaci WHERE ${uvjetOrg("org_id", "?3")} OR id IN (SELECT value FROM json_each(?4)))`,
+        ).bind(r.redak_id, JSON.stringify(s), citanje, JSON.stringify(bili.get(r.redak_id) ?? [])),
       ]));
     }
   }

@@ -13,6 +13,10 @@ import { stil } from "./katalog.ts";
 import { dodajZvukove, greskeIzgovora, greskeURed, odbijZvukove, ponoviZvuk } from "./zvukovi.ts";
 import { ponovi, zatrazi } from "./pozadine-generiranje.ts";
 import * as aktivnost from "./aktivnost.ts";
+import { napraviGledatelja } from "./org/pristup.ts";
+
+// Grupe ovdje nisu bilježnice, pa gledatelj (pravo pisanja u organizaciji) ne utječe.
+const LOGOPED_BEZ_ORG = napraviGledatelja({ uloga: "logoped", korisnikId: null });
 
 const SA = "a@primjer.hr";
 const ANA = "ana@primjer.hr";
@@ -373,14 +377,14 @@ test("aktivnost.vrati: posao vraćen u red se naplaćuje; bez kredita se ne vra�
   await limit(ana, 1);
   await dodajURed(await stil("bojanka"), await rijeci(1), ANA);
   const zapis = (await broj("SELECT id AS n FROM aktivnost WHERE radnja = 'generiranje.zatrazeno'"));
-  assert.equal((await aktivnost.vrati(zapis, "ponisti", ANA, ANA)).ok, true);   // makni iz reda: nije AI posao
+  assert.equal((await aktivnost.vrati(zapis, "ponisti", ANA, ANA, LOGOPED_BEZ_ORG)).ok, true);   // makni iz reda: nije AI posao
   assert.equal(await poslova(), 0);
   const zapisa = await broj("SELECT COUNT(*) AS n FROM aktivnost");
-  await assert.rejects(aktivnost.vrati(zapis, "vrati", ANA, ANA), odbijena);
+  await assert.rejects(aktivnost.vrati(zapis, "vrati", ANA, ANA, LOGOPED_BEZ_ORG), odbijena);
   assert.equal(await poslova(), 0);
   assert.equal(await broj("SELECT COUNT(*) AS n FROM aktivnost"), zapisa);
   await limit(ana, 2);
-  assert.equal((await aktivnost.vrati(zapis, "vrati", ANA, ANA)).ok, true);
+  assert.equal((await aktivnost.vrati(zapis, "vrati", ANA, ANA, LOGOPED_BEZ_ORG)).ok, true);
   assert.equal(await poslova(), 1);
   assert.equal(await potroseno(ana), 2);
 });

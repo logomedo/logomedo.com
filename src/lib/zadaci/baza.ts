@@ -2,8 +2,8 @@
 // na mjestu; čim postoji rješavanje, spremanje otvara novu verziju (docs/zadaci.md).
 import { env } from "cloudflare:workers";
 import { adminEmails } from "../admin/sesija";
-import { naredbeOsobneOrg } from "../org/osobna";
-import type { AutorFiltar } from "../admin/vlasnistvo";
+import { naredbeOsobneOrg, osigurajOsobnuOrg, osobnaOrgId } from "../org/osobna";
+import { filtarCitanja, filtarPisanja, uvjetOrg, type Gledatelj } from "../org/pristup";
 import { brojSlogova, izvediRimu } from "./rima";
 import type { RijecGlasova } from "./listic-glas";
 import { imaOkvir, normalizirajOkvir, type Okvir } from "../okviri";
@@ -16,7 +16,7 @@ const okvirZaBazu = (x: unknown) => { const o = normalizirajOkvir(x); return ima
 export interface Podrucje { id: number; roditelj_id: number | null; naziv: string; slug: string }
 export interface ZadatakRed {
   id: number; vrsta: Vrsta; podrucje_id: number | null; naslov: string; uputa: string | null; vidljivost: string;
-  aktivna_verzija: number; autor: string; updated_at: string; rjesavanja: number; stil: string; okvir: string | null;
+  aktivna_verzija: number; autor: string; org_id: number | null; updated_at: string; rjesavanja: number; stil: string; okvir: string | null;
 }
 export interface Zadatak extends Omit<ZadatakRed, "okvir"> { sadrzaj: Sadrzaj; okvir: Okvir }
 
@@ -52,6 +52,18 @@ export async function korisnikId(email: string): Promise<number> {
     ...naredbeOsobneOrg(db, e),
   ]);
   return (r.results[0] as { id: number }).id;
+}
+
+/**
+ * Autor i organizacija u koju ide novi zadatak ili bilježnica (docs/organizacije/, S2): zasad uvijek
+ * osobna organizacija autora (izbor organizacije dolazi u S8). Ako osobne nema (korisnik iz pozivnice
+ * iskorištene prije S2), nastaje ovdje, idempotentno.
+ */
+export async function autorIOrg(email: string): Promise<{ autorId: number; orgId: number }> {
+  const autorId = await korisnikId(email);
+  const orgId = (await osobnaOrgId(email)) ?? (await osigurajOsobnuOrg(email));
+  if (orgId == null) throw new Error("korisnik bez osobne organizacije");
+  return { autorId, orgId };
 }
 
 const SQL_RIJECI = `SELECT r.id, r.rijec, r.rima AS rima_rucno, r.vrsta, (SELECT i.grupa FROM istoznacnice i WHERE i.rijec_id = r.id) AS grupa FROM rijeci r`;
@@ -102,43 +114,53 @@ export async function rijeciPoId(ids: number[], stil = "ilustracija"): Promise<R
   return sRijecima(results, stil);
 }
 
-const SQL_ZADATAK = `SELECT z.id, z.vrsta, z.podrucje_id, z.naslov, z.uputa, z.vidljivost, z.aktivna_verzija, z.updated_at, z.stil, z.okvir,
+const SQL_ZADATAK = `SELECT z.id, z.vrsta, z.podrucje_id, z.naslov, z.uputa, z.vidljivost, z.aktivna_verzija, z.org_id, z.updated_at, z.stil, z.okvir,
     k.email AS autor, (SELECT COUNT(*) FROM rjesavanja r WHERE r.zadatak_id = z.id) AS rjesavanja
   FROM zadaci z JOIN korisnici k ON k.id = z.autor_id`;
 
-// Vlasništvo (lib/admin/vlasnistvo.ts): `autor` je obavezan; null = superadmin (svi zadaci),
-// broj = samo zadaci tog autora. Tuđi zadatak za logopeda izgleda kao nepostojeći.
+// Pravo (docs/organizacije/, src/lib/org/pristup.ts): svaka funkcija prima gledatelja. Čitanje =
+// organizacije u kojima je član (filtarCitanja), pisanje, brisanje, vraćanje i koš = Write/Admin
+// (filtarPisanja); superadmin sve. Zadatak izvan filtra izgleda kao nepostojeći (404).
 
-export async function popis(autor: AutorFiltar): Promise<ZadatakRed[]> {
-  return (await DB().prepare(`${SQL_ZADATAK} WHERE z.obrisan_at IS NULL AND (?1 IS NULL OR z.autor_id = ?1) ORDER BY z.updated_at DESC`)
-    .bind(autor).all<ZadatakRed>()).results;
+export async function popis(g: Gledatelj): Promise<ZadatakRed[]> {
+  return (await DB().prepare(`${SQL_ZADATAK} WHERE z.obrisan_at IS NULL AND ${uvjetOrg("z.org_id", "?1")} ORDER BY z.updated_at DESC`)
+    .bind(filtarCitanja(g)).all<ZadatakRed>()).results;
 }
 
-export async function zadatak(id: number, autor: AutorFiltar): Promise<Zadatak | null> {
-  const z = await DB().prepare(`${SQL_ZADATAK} WHERE z.id = ?1 AND z.obrisan_at IS NULL AND (?2 IS NULL OR z.autor_id = ?2)`)
-    .bind(id, autor).first<ZadatakRed>();
+export async function zadatak(id: number, g: Gledatelj): Promise<Zadatak | null> {
+  const z = await DB().prepare(`${SQL_ZADATAK} WHERE z.id = ?1 AND z.obrisan_at IS NULL AND ${uvjetOrg("z.org_id", "?2")}`)
+    .bind(id, filtarCitanja(g)).first<ZadatakRed>();
   if (!z) return null;
   const v = await DB().prepare("SELECT sadrzaj FROM zadatak_verzije WHERE zadatak_id = ? AND verzija = ?")
     .bind(id, z.aktivna_verzija).first<{ sadrzaj: string }>();
   return { ...z, sadrzaj: normaliziraj(z.vrsta, JSON.parse(v?.sadrzaj ?? "{}")), okvir: normalizirajOkvir(z.okvir) };
 }
 
-export async function stvori(autorId: number, vrsta: Vrsta, podrucjeId: number | null, naslov: string, uputa: string, sadrzaj: Sadrzaj): Promise<number> {
+/**
+ * Novi zadatak u organizaciji `orgId` (autorIOrg). Upiše se samo ako je autor Write/Admin u njoj
+ * i organizacija nije obrisana, inače baca: zadatak bez `org_id` ili u tuđoj organizaciji ne nastaje.
+ */
+export async function stvori(autorId: number, orgId: number, vrsta: Vrsta, podrucjeId: number | null, naslov: string, uputa: string, sadrzaj: Sadrzaj): Promise<number> {
   const z = await DB().prepare(
-    "INSERT INTO zadaci (autor_id, vrsta, podrucje_id, naslov, uputa) VALUES (?, ?, ?, ?, ?) RETURNING id",
-  ).bind(autorId, vrsta, podrucjeId, naslov, uputa || null).first<{ id: number }>();
+    `INSERT INTO zadaci (autor_id, org_id, vrsta, podrucje_id, naslov, uputa)
+     SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE EXISTS (SELECT 1 FROM clanstva c JOIN organizacije o ON o.id = c.org_id
+       WHERE c.org_id = ?2 AND c.korisnik_id = ?1 AND c.uloga IN ('write', 'admin') AND o.obrisan_at IS NULL)
+     RETURNING id`,
+  ).bind(autorId, orgId, vrsta, podrucjeId, naslov, uputa || null).first<{ id: number }>();
+  if (!z) throw new Error("autor ne smije pisati u tu organizaciju");
   await DB().prepare("INSERT INTO zadatak_verzije (zadatak_id, verzija, sadrzaj) VALUES (?, 1, ?)").bind(z!.id, JSON.stringify(sadrzaj)).run();
   return z!.id;
 }
 
 export interface Izmjena { naslov: string; uputa: string; podrucje_id: number | null; stil: string; sadrzaj: unknown; okvir?: unknown }
 
-/** Spremi; vraća verziju u koju je spremljeno, null kad zadatka nema (ili je tuđi). */
-export async function spremi(id: number, x: Izmjena, autor: AutorFiltar): Promise<number | null> {
+/** Spremi; vraća verziju u koju je spremljeno, null kad zadatka nema (ili gledatelj u njega ne smije pisati). */
+export async function spremi(id: number, x: Izmjena, g: Gledatelj): Promise<number | null> {
+  // Provjera prava je ovdje; UPDATE ispod ide po id-ju jer je u istom pozivu.
   const z = await DB().prepare(
     `SELECT vrsta, aktivna_verzija, EXISTS (SELECT 1 FROM rjesavanja r WHERE r.zadatak_id = z.id AND r.verzija = z.aktivna_verzija) AS rjesavano
-     FROM zadaci z WHERE id = ?1 AND obrisan_at IS NULL AND (?2 IS NULL OR autor_id = ?2)`,
-  ).bind(id, autor).first<{ vrsta: Vrsta; aktivna_verzija: number; rjesavano: number }>();
+     FROM zadaci z WHERE id = ?1 AND obrisan_at IS NULL AND ${uvjetOrg("z.org_id", "?2")}`,
+  ).bind(id, filtarPisanja(g)).first<{ vrsta: Vrsta; aktivna_verzija: number; rjesavano: number }>();
   if (!z) return null;
   const sadrzaj = JSON.stringify(normaliziraj(z.vrsta, x.sadrzaj));
   const verzija = z.rjesavano ? z.aktivna_verzija + 1 : z.aktivna_verzija;
@@ -156,32 +178,33 @@ export async function spremi(id: number, x: Izmjena, autor: AutorFiltar): Promis
 }
 
 /** Meko brisanje; false kad zadatka nema (ili je tuđi). Već obrisan ostaje s prvim vremenom brisanja. */
-export async function obrisi(id: number, autor: AutorFiltar): Promise<boolean> {
-  return (await obrisiVise([id], autor)) > 0;
+export async function obrisi(id: number, g: Gledatelj): Promise<boolean> {
+  return (await obrisiVise([id], g)) > 0;
 }
 
-/** Meko brisanje više zadataka odjednom (s popisa); briše samo svoje. Vraća broj pogođenih. */
-export async function obrisiVise(ids: number[], autor: AutorFiltar): Promise<number> {
+/** Meko brisanje više zadataka odjednom (s popisa); briše samo one u koje smije pisati. Vraća broj pogođenih. */
+export async function obrisiVise(ids: number[], g: Gledatelj): Promise<number> {
   if (!ids.length) return 0;
   const r = await DB().prepare(
     `UPDATE zadaci SET obrisan_at = COALESCE(obrisan_at, datetime('now'))
-     WHERE id IN (SELECT value FROM json_each(?1)) AND (?2 IS NULL OR autor_id = ?2)`,
-  ).bind(JSON.stringify(ids), autor).run();
+     WHERE id IN (SELECT value FROM json_each(?1)) AND ${uvjetOrg("org_id", "?2")}`,
+  ).bind(JSON.stringify(ids), filtarPisanja(g)).run();
   return r.meta.changes ?? 0;
 }
 
 /** Vraćanje iz koša; false kad zadatka nema (ili je tuđi). */
-export async function vrati(id: number, autor: AutorFiltar): Promise<boolean> {
-  const r = await DB().prepare("UPDATE zadaci SET obrisan_at = NULL WHERE id = ?1 AND (?2 IS NULL OR autor_id = ?2)").bind(id, autor).run();
+export async function vrati(id: number, g: Gledatelj): Promise<boolean> {
+  const r = await DB().prepare(`UPDATE zadaci SET obrisan_at = NULL WHERE id = ?1 AND ${uvjetOrg("org_id", "?2")}`).bind(id, filtarPisanja(g)).run();
   return (r.meta.changes ?? 0) > 0;
 }
 
 export interface ObrisaniRed { id: number; vrsta: Vrsta; naslov: string; obrisan_at: string }
 
-export async function obrisani(autor: AutorFiltar): Promise<ObrisaniRed[]> {
+/** Koš: obrisane vide samo oni koji ih mogu vratiti (Write/Admin, odluka 106). */
+export async function obrisani(g: Gledatelj): Promise<ObrisaniRed[]> {
   return (await DB().prepare(
-    "SELECT id, vrsta, naslov, obrisan_at FROM zadaci WHERE obrisan_at IS NOT NULL AND (?1 IS NULL OR autor_id = ?1) ORDER BY obrisan_at DESC LIMIT 200",
-  ).bind(autor).all<ObrisaniRed>()).results;
+    `SELECT id, vrsta, naslov, obrisan_at FROM zadaci WHERE obrisan_at IS NOT NULL AND ${uvjetOrg("org_id", "?1")} ORDER BY obrisan_at DESC LIMIT 200`,
+  ).bind(filtarPisanja(g)).all<ObrisaniRed>()).results;
 }
 
 /** Za predloške po glasovima: glasovi kataloga i sve riječi sa slikom s pojavama glasova, abecedno. */

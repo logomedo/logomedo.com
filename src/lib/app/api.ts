@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import type { AppSesija } from "./sesija";
 import type { RijecBiljeznice } from "../biljeznice";
 import type { Pozadina } from "../pozadine";
+import { napraviGledatelja, type Gledatelj } from "../org/pristup";
 
 /** Verzija ugovora: aplikacija je šalje u `x-logomedo-api`, a server je vraća u /api/v1/ja. */
 export const API_VERZIJA = 1;
@@ -16,6 +17,15 @@ export const greska = (poruka: string, status: number) => Response.json({ error:
 export function admin(ctx: Pick<APIContext, "locals">): AppSesija | null {
   const s = ctx.locals.app;
   return s?.uloga === "admin" ? s : null;
+}
+
+/**
+ * Gledatelj za zadatke i bilježnice u aplikaciji (docs/organizacije/, S2). App uloga `admin` = e-mail iz
+ * ADMIN_EMAILS = superadmin (vidi sve, isto kao prije). Druga uloga zasad ne postoji; dok aplikacija ne
+ * dobije logopede (s korisnikId i članstvima kroz ucitajGledatelja), takva ne vidi ništa.
+ */
+export function gledateljAplikacije(s: Pick<AppSesija, "uloga">): Gledatelj {
+  return napraviGledatelja({ uloga: s.uloga === "admin" ? "superadmin" : "logoped", korisnikId: null });
 }
 
 /** Slika za aplikaciju: privatna kroz API (bearer), odobrena i preko CDN-a (javno, edge cache). */

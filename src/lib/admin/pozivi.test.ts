@@ -10,6 +10,7 @@ import {
   POZIV_SATI, PozivOdbijen, ispravanToken, iskoristi, isteklePozivnice, izdaj, naredbeIskoristenja, opozovi, otvorenePozivnice, ponovi, provjeri,
 } from "./pozivi.ts";
 import { vrati } from "../aktivnost.ts";
+import { napraviGledatelja } from "../org/pristup.ts";
 import type { NoviPasskey } from "./passkey.ts";
 
 const SA = "a@primjer.hr";
@@ -214,7 +215,7 @@ test("vrati(): zapisi o pozivnicama i korisnicima se ne poništavaju", async () 
   await iskoristi(token, kljuc("k1"));
   for (const z of await db().prepare("SELECT id FROM aktivnost").all<{ id: number }>().then((r) => r.results)) {
     for (const smjer of ["ponisti", "vrati"] as const) {
-      const r = await vrati(z.id, smjer, SA, null);
+      const r = await vrati(z.id, smjer, SA, null, napraviGledatelja({ uloga: "superadmin", korisnikId: null }));
       assert.equal(r.ok, false);
     }
   }

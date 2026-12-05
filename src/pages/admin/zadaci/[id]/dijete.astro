@@ -7,15 +7,15 @@ import { zadatak as nadji } from "../../../../lib/zadaci/baza";
 import { jeVrsta, normaliziraj, VRSTE } from "../../../../lib/zadaci/vrste";
 import { rijeciIPozadine } from "../../../../lib/biljeznice";
 import { jeTema } from "../../../../lib/teme";
-import { autorFiltar } from "../../../../lib/admin/vlasnistvo";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
 
-// Tuđi zadatak (za logopeda) je 404, i za GET i za POST nacrta (odluka 8).
+// Zadatak izvan organizacija gledatelja je 404, i za GET i za POST nacrta (docs/organizacije/).
 // /admin/zadaci/novi/dijete: nespremljeni nacrt (samo POST iz urednika, vrsta i stil iz forme).
 const f = Astro.request.method === "POST" ? await Astro.request.formData() : null;
 const vrstaNacrta = String(f?.get("vrsta") ?? "");
 const z = Astro.params.id === "novi"
   ? (f && jeVrsta(vrstaNacrta) ? { vrsta: vrstaNacrta, stil: String(f.get("stil") ?? "ilustracija"), naslov: "", uputa: null as string | null, sadrzaj: normaliziraj(vrstaNacrta, {}) } : null)
-  : await nadji(Number(Astro.params.id), autorFiltar(Astro.locals.admin!));
+  : await nadji(Number(Astro.params.id), await ucitajGledatelja(Astro.locals.admin!));
 if (!z) return new Response("Nema tog zadatka", { status: 404 });
 let { naslov, uputa, sadrzaj } = z;
 if (f) {

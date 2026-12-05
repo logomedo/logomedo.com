@@ -10,7 +10,8 @@ import { rijeciIPozadine } from "../../../../lib/biljeznice";
 import { dodajZvukove, odobreniZvukovi, stanjeZvukova, tekstoviIgre } from "../../../../lib/zvukovi";
 import { GLASOVI, kljucGlasa } from "../../../../lib/zadaci/slusanje";
 import { TEME } from "../../../../lib/teme";
-import { autorFiltar } from "../../../../lib/admin/vlasnistvo";
+import { ucitajGledatelja } from "../../../../lib/org/baza";
+import { smijePisati } from "../../../../lib/org/pristup";
 import "../../../../lib/scena.css";
 import "../../../../lib/kolo-slova.css";
 import "@fontsource-variable/nunito";
@@ -34,12 +35,13 @@ if (novi) {
   if (!jeVrsta(v)) return Astro.redirect("/admin/predlosci", 303);
   nacrtVrsta = v;
 }
-// Tuđi zadatak (za logopeda) je 404, i za GET i za POST zvukova (odluka 8).
+// Zadatak izvan organizacija gledatelja je 404, i za GET i za POST zvukova (docs/organizacije/).
+const g = await ucitajGledatelja(Astro.locals.admin!);
 const z = novi
   ? { id: 0, vrsta: nacrtVrsta!, naslov: nacrt?.naslov ?? "", uputa: nacrt?.uputa ?? null, podrucje_id: nacrt?.podrucje_id ?? null,
       aktivna_verzija: 0, rjesavanja: 0, stil: "ilustracija", okvir: normalizirajOkvir(null),
       sadrzaj: nacrt?.sadrzaj ?? normaliziraj(nacrtVrsta!, {}) }
-  : await nadji(Number(Astro.params.id), autorFiltar(Astro.locals.admin!));
+  : await nadji(Number(Astro.params.id), g);
 if (!z) return new Response("Nema tog zadatka", { status: 404 });
 
 // Izgovor (ElevenLabs) za spremljenu verziju zadatka: isti tekstovi koje igra izgovara, uz kraj
@@ -49,6 +51,8 @@ const tekstoviZadatka = async () => {
   return tekstoviIgre(zadaci, (await rijeciIPozadine(zadaci, z.stil)).rijeci, TEME.bozic.kraj);
 };
 if (!novi && Astro.request.method === "POST" && (await Astro.request.formData()).get("akcija") === "zvukovi") {
+  // Izgovor se plaća: traži pravo pisanja (Read član organizacije ga ne naručuje).
+  if (!smijePisati(g, z as { org_id: number | null })) return new Response("Nemaš pravo mijenjati ovaj zadatak", { status: 403 });
   const n = await dodajZvukove(await tekstoviZadatka(), Astro.locals.admin!.email);
   return Astro.redirect(`/admin/zadaci/${z.id}?zvukova=${n}`, 303);
 }

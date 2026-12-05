@@ -8,17 +8,20 @@ import { brojEkrana, brojLampica } from "../../../lib/biljeznice-ekrani";
 import { jeTema, TEME, type Tema } from "../../../lib/teme";
 import { popis as sviZadaci } from "../../../lib/zadaci/baza";
 import { VRSTE } from "../../../lib/zadaci/vrste";
-import { autorFiltar } from "../../../lib/admin/vlasnistvo";
+import { ucitajGledatelja } from "../../../lib/org/baza";
+import { smijePisati } from "../../../lib/org/pristup";
 
-// Tuđa bilježnica (za logopeda) je 404 za prikaz i sve akcije; izbornik nudi samo svoje zadatke (odluka 8).
-const autor = autorFiltar(Astro.locals.admin!);
+// Bilježnica izvan organizacija gledatelja je 404 za prikaz i sve akcije; akcije još traže pravo pisanja
+// (403). Izbornik nudi zadatke organizacija u kojima je član, isti skup koji spremi() pušta (docs/organizacije/).
+const g = await ucitajGledatelja(Astro.locals.admin!);
 const id = Number(Astro.params.id);
-let b = await poId(id, autor);
+let b = await poId(id, g);
 if (!b) return new Response("Nema te bilježnice", { status: 404 });
 
 let poruka = "";
 let greska = "";
 if (Astro.request.method === "POST") {
+  if (!smijePisati(g, b)) return new Response("Nemaš pravo mijenjati ovu bilježnicu", { status: 403 });
   const f = await Astro.request.formData();
   if (f.get("akcija") === "generiraj") {
     const n = await generirajSlike(b, Astro.locals.admin!.email);
@@ -29,7 +32,7 @@ if (Astro.request.method === "POST") {
     return Astro.redirect(`/admin/biljeznice/${id}?zvukova=${n}#zvukovi`, 303);
   }
   if (f.get("akcija") === "obrisi") {
-    await obrisi(id, Astro.locals.admin!.email, autor);
+    await obrisi(id, Astro.locals.admin!.email, g);
     return Astro.redirect("/admin/biljeznice?obrisana=1", 303);
   }
   if (f.get("akcija") === "spremi") {
@@ -44,9 +47,9 @@ if (Astro.request.method === "POST") {
       slug: String(f.get("slug") ?? ""), javna: f.get("javna") === "1", zadaci: redovi,
       tema: (jeTema(f.get("tema")) ? f.get("tema") : b.tema) as Tema,
     };
-    greska = (await provjeriPolja(x, id)) ?? "";
+    greska = (await provjeriPolja(x, id, g)) ?? "";
     if (!greska) {
-      await spremi(id, Astro.locals.admin!.email, x, autor);
+      await spremi(id, Astro.locals.admin!.email, x, g);
       return Astro.redirect(`/admin/biljeznice/${id}?spremljeno=1`, 303);
     }
   }
@@ -58,7 +61,7 @@ if (zvukova !== null) poruka = Number(zvukova) ? `U red izgovora dodano ${zvukov
 if (Astro.url.searchParams.has("spremljeno")) poruka = "Spremljeno.";
 if (Astro.url.searchParams.has("nova")) poruka = "Bilježnica je napravljena. Dodaj joj zadatke ispod i spremi.";
 
-const [zadaci, stanje, svi, zvuci] = await Promise.all([zadaciBiljeznice(id), stanjeSlika(b), sviZadaci(autor), tekstoviBiljeznice(b).then(stanjeZvukova)]);
+const [zadaci, stanje, svi, zvuci] = await Promise.all([zadaciBiljeznice(id), stanjeSlika(b), sviZadaci(g), tekstoviBiljeznice(b).then(stanjeZvukova)]);
 const zvukaOdobreno = zvuci.filter((z) => z.odobren).length;
 const zvukaBez = zvuci.filter((z) => !z.odobren && !z.kandidata && !z.u_redu && !z.bez_ponavljanja).length;
 const ukljuceni = new Set(zadaci.map((z) => z.id));

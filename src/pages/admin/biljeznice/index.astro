@@ -4,7 +4,9 @@ import { kad } from "../../../lib/katalog";
 import Ikona from "../../../components/Ikona.astro";
 import { napraviBozicnu, nova, popis, provjeriPolja } from "../../../lib/biljeznice";
 import { jeTema, TEME, type Tema } from "../../../lib/teme";
-import { autorFiltar } from "../../../lib/admin/vlasnistvo";
+import { ucitajGledatelja } from "../../../lib/org/baza";
+
+const g = await ucitajGledatelja(Astro.locals.admin!);
 
 if (Astro.request.method === "POST") {
   const f = await Astro.request.formData();
@@ -13,7 +15,7 @@ if (Astro.request.method === "POST") {
       naslov: String(f.get("naslov") ?? "").trim(), podnaslov: String(f.get("podnaslov") ?? ""),
       slug: String(f.get("slug") ?? ""), tema: String(f.get("tema")),
     };
-    const greska = !jeTema(x.tema) ? "Odaberi temu." : await provjeriPolja(x, null);
+    const greska = !jeTema(x.tema) ? "Odaberi temu." : await provjeriPolja(x, null, g);
     if (greska) {
       const q = new URLSearchParams({ greska, naslov: x.naslov, podnaslov: x.podnaslov, slug: x.slug, tema: x.tema });
       return Astro.redirect(`/admin/biljeznice?${q}#nova`, 303);
@@ -27,9 +29,9 @@ if (Astro.request.method === "POST") {
   }
   return Astro.redirect("/admin/biljeznice", 303);
 }
-// Logoped vidi samo svoje bilježnice (odluka 8); superadmin sve, s autorom.
-const superadmin = Astro.locals.admin!.uloga === "superadmin";
-const biljeznice = await popis(autorFiltar(Astro.locals.admin!));
+// Bilježnice organizacija u kojima je član (docs/organizacije/); superadmin sve, s autorom.
+const superadmin = g.superadmin;
+const biljeznice = await popis(g);
 const q = Astro.url.searchParams;
 const teme = Object.entries(TEME) as [Tema, (typeof TEME)[Tema]][];
 ---
