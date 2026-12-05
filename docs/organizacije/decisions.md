@@ -215,3 +215,59 @@ opt-ina → B 404 i ne nalazi; A uključi → B nađe (`/admin/o?q=`) i otvori (
 Za curl je limit uređaja A i B privremeno bio 10 (na stagingu A već ima dva aktivna uređaja), pa vraćen na NULL.
 Poslije: handle A vraćen na `k3` bez opisa, `javni_profil` svima 0, testne sesije i uređaji (≥ 15:09 UTC) obrisani.
 Uređaj A od 15:00 UTC nije iz S3 i ostao je.
+
+## S4 (5. 12. 2026.)
+
+**400. Zbirke su `src/lib/org/zbirke.ts`, pravilo u `pristup.ts`.** Stranice `/admin/zbirke` (moje zbirke, nova,
+vraćanje obrisanih) i `/admin/o/<handle>/<zbirka>` (prikaz; za Write/Admin postavke, stavke, redoslijed, brisanje).
+Svaka funkcija vraća `{ ok: false, status: 404 | 403 | 400 }`: ne vidi = 404, vidi a ne piše = 403 (odluka 14),
+neispravan unos = 400. Nova zbirka ide u osobnu organizaciju (izbor organizacije u S8). „Moje zbirke” su zbirke
+organizacija u kojima je gledatelj član; superadmin tu vidi samo svoje, ne sve (tuđe otvara s profila).
+
+**401. Adresa zbirke** nastaje iz naziva (mala slova, bez dijakritika, crtice, do 60 znakova), jedinstvena u
+organizaciji (`-2`, `-3`…), prazno = `zbirka`. Rezervirano: `clanovi`, `zahtjevi`, `postavke`, `zbirke`, `nova`,
+`novi`, `uredi`, `kopije`, `prijatelji` (rute ispod `/admin/o/<handle>/`, odluka 11). Adresa se može promijeniti u
+postavkama zbirke; stara se ne preusmjerava (kao handle, odluka 10). Naziv do 80, opis do 500 znakova.
+
+**402. Bilježnica u zbirci nosi svoje zadatke.** Zadatak je vidljiv kroz zbirku ako je u njoj izravno **ili** je u
+bilježnici koja je u njoj, ali samo zadatak iste organizacije kao zbirka (`zbirkeStavke`): tuđi zadatak u
+bilježnici se tako ne otvara. Stavka mora biti iz organizacije zbirke i neobrisana (tuđe ide kroz kopiju, S7);
+obrisan zadatak ostaje stavka, ali se ne prikazuje ni ne otvara. Brisanje bilježnice briše i njene stavke zbirki
+(FK). Na stagingu e2e: zadatak 166 bio je vidljiv drugom korisniku jer je u bilježnici iz javne zbirke.
+
+**403. Javna zbirka samo uz javan profil** (5. 12., pitanje orkestratoru, odgovor b, auto, potvrditi). Dok profil
+organizacije nije javan (opt-in, izabran handle, aktivan vlasnik; isto pravilo kao `smijeVidjetiProfil`), „javno”
+se strancima ponaša kao „privatno”; članovi i prijatelji vide kao prije. `ZbirkaPristup.profil_javan` je obavezno
+polje (SQL `profilJavanSql` u `baza.ts`), da ga nijedan izvor ne zaboravi. Vlasnik na stranici zbirke dobiva
+obavijest s poveznicom na Postavke. Razlog: odluka 9, a privremeni `k<broj>` je lako pogoditi. Dodatne organizacije
+(S8) zasad nemaju javan profil, pa ni javne zbirke za strance; S8 odlučuje.
+
+**404. Čitanje tuđeg** ide kroz `zadatakZaGledatelja` (`zadaci/baza.ts`) i `biljeznicaZaGledatelja` (`biljeznice.ts`):
+član kao prije (`pise` po pravu pisanja), inače `smijeVidjetiSadrzaj` sa zbirkama (`pise: false`, `krozZbirku`).
+Kroz zbirku se `autor` (e-mail) ne vraća. Urednik zadatka dobiva `samoCitanje`: izmjene se vide, ali nema gumba
+Spremi ni ⌘S, a „Dijete rješava” otvara spremljenu verziju (GET). Ispis i „Preuzmi PDF” rade u pregledniku.
+Svaki POST čitatelja je 403: `/admin/api/zadatak/<id>` (spremi, obriši), urednik (zvukovi), `/dijete` (nacrt),
+bilježnica, zbirka. `/api/v1`, popis Zadataka i birač u bilježnici ostaju samo za članove (odluka 1).
+
+**405. Bilježnica samo za čitanje**: naslov, podnaslov, popis zadataka (poveznice), „Dijete rješava” na novoj ruti
+`/admin/biljeznice/<id>/dijete` (GET, i za vlasnika; nejavna bilježnica se tako može pustiti djetetu iz admina).
+„Otvori igru” i „Ispis” (`/b/<slug>`) samo kad je bilježnica javna ili gledatelj piše. PDF cijele bilježnice za
+čitatelja nema (javni `/b/<slug>/ispis` traži `javna = 1`); PDF ide po zadatku (potvrditi; S9 ako zatreba).
+Stranica bilježnice je preseljena u `src/pages/admin/biljeznice/[id]/index.astro`.
+
+**406. „Dodaj u zbirku”** na Gotovim zadacima: kvačice + izbor zbirke (samo neobrisane zbirke gdje piše), isti put
+kao „Obriši odabrane”. Zadatak smije biti u više zbirki. Na stranici zbirke: dodaj zadatak ili bilježnicu na kraj,
+✕ makni, redni brojevi + „Spremi redoslijed” (0 = makni), kao u bilježnici. Bez povlačenja (drag) zasad.
+
+**407. Profil** prikazuje zbirke koje gledatelj smije vidjeti, s poveznicom i brojem zadataka (izravnih,
+neobrisanih) i bilježnica. U traci je nova stavka „Zbirke” (Vježbe); čitatelj tuđeg zadatka i bilježnice ima
+istaknute Zbirke, a mrvice vode natrag u zbirku (`?iz=<organizacija>/<zbirka>`).
+
+**408. Staging (5. 12.):** bez migracije. Deploy `d6f03abd` (pregazio `2734c840`, S3), `ae36cea1` (odluka 403) i
+`27ce557e` (traka). e2e curlom s dvije testne sesije (A sa sadržajem, B bez): uz skriven profil A javna zbirka B-u
+404; A uključi profil (testno ime) → javna zbirka, njen zadatak i bilježnica 200 samo za čitanje (bez e-maila A),
+privatna zbirka i zadatak samo iz nje 404, zadatak izvan zbirki 404; svi POST-ovi B (API spremi/obriši, urednik,
+dijete, bilježnica, zbirka) 403, na privatnu zbirku 404; „Dijete rješava” zadatka i bilježnice 200; bez prijave
+302 na login. POST bez zaglavlja `Origin` middleware odbija (403), pa ga curl mora slati. Snimke (playwright-core):
+stranica zbirke vlasnika i čitatelja (390 px), urednik čitatelja na Ispisu. Poslije: testne zbirke obrisane, handle A
+vraćen na `k3`, `javni_profil` svima 0, `limit_uredaja` NULL, testne sesije i uređaji (≥ 15:25 UTC) obrisani.

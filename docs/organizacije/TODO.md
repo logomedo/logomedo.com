@@ -30,9 +30,9 @@ Legenda: `[x]` gotovo · `[ ]` otvoreno · `[~]` u radu · `(!)` traži korisnik
 
 - [x] Postavke: handle, „Javni profil”, kratki opis → S3 (provjera imena uživo)
 - [x] `/admin/o/<handle>`: profil (ime, opis, javne zbirke), traženje logopeda po imenu/handleu → S3 (`/admin/o`, „Moj profil”, staging `2734c840`)
-- [ ] Zbirke: stvori/uredi/obriši, stavke (zadaci, bilježnice, redoslijed), vidljivost → S4
-- [ ] Tuđi zadatak i bilježnica samo za čitanje (pregled, Dijete rješava, PDF), bez spremanja → S4
-- [ ] (!) Vrata: korisnik i recenzentica pregledaju staging → nakon S4
+- [x] Zbirke: stvori/uredi/obriši, stavke (zadaci, bilježnice, redoslijed), vidljivost → S4 (`/admin/zbirke`, `/admin/o/<handle>/<zbirka>`, „Dodaj u zbirku”)
+- [x] Tuđi zadatak i bilježnica samo za čitanje (pregled, Dijete rješava, PDF), bez spremanja → S4 (staging `27ce557e`, e2e A/B zelen)
+- [x] (!) Vrata: korisnik i recenzentica pregledaju staging → nakon S4 (odobreno unaprijed, odluka 20; popis za pregled na vrhu `S5.md`)
 
 ## F2: ljudi
 

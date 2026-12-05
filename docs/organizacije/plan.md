@@ -86,4 +86,6 @@ može biti `null`) i stari uvezeni zadaci (`legacy_path`) imaju autora koji nije
 S0: plan, koda nema. S1 (5. 12.): migracija `0052` (+ backfill) na stagingu, `src/lib/org/` (pristup, handle, osobna
 organizacija), popis 54 mjesta u `research/2026-12-05-mjesta-vlasnistva.md`. S2 (5. 12.): zadaci i bilježnice
 kroz organizaciju (`pristup.ts` na svim mjestima, `autorFiltar` uklonjen), test po ruti, staging deploy. S3 (5. 12.):
-Postavke „Javni profil” (ime profila, opis, opt-in), `/admin/o/<handle>`, traženje `/admin/o`, „Moj profil”; staging. Sljedeće: S4.
+Postavke „Javni profil” (ime profila, opis, opt-in), `/admin/o/<handle>`, traženje `/admin/o`, „Moj profil”; staging. S4 (5. 12.):
+zbirke (`/admin/zbirke`, `/admin/o/<handle>/<zbirka>`), čitanje tuđeg zadatka i bilježnice kroz zbirku, javna zbirka samo uz
+javan profil (odluka 403); staging. Sljedeće: S5.
